@@ -15,7 +15,7 @@ Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Mizuki](https://github.com/Lyr
 ## 技术栈
 
 - C++17
-- Qt 6：Core、Gui、Widgets、Svg、Network等
+- Qt 6：Core、Gui、Widgets、Network
 - CMake 3.16+
 - Qt for WebAssembly
 - Python + Django
@@ -64,7 +64,7 @@ Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Mizuki](https://github.com/Lyr
 
 准备环境：
 
-1. 安装 Qt 6，并确保包含 Widgets、Svg、Network 等模块。
+1. 安装 Qt 6，并确保包含 Widgets、Network 等模块。
 2. 如需构建 WebAssembly 版本，安装 Qt WebAssembly kit 和 Emscripten 环境。
 3. 安装 Python，并在 `run/server` 下安装后端依赖。
 

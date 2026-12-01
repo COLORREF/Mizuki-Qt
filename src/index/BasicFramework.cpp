@@ -70,7 +70,7 @@ void BasicFramework::initMainUI()
     _typewriterLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     _wave->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Fixed);
 
-    QApplication::setFont(QFont("Dream Han Sans CN", 10));
+    QApplication::setFont(QFont("Zen Maru Gothic", 10));
     const QFont indexFont("Zen Maru Gothic");
     QPalette typewriterPal = _typewriterLabel->palette();
     typewriterPal.setColor(QPalette::ColorRole::WindowText, Qt::GlobalColor::white);
@@ -84,7 +84,7 @@ void BasicFramework::initMainUI()
     _bannerTitle->setFont(indexFont);
     _bannerTitle->setPalette(titlePal);
     _bannerTitle->setAlignment(Qt::AlignmentFlag::AlignCenter);
-    _bannerTitle->setText("Mizuki-Qt");
+    _bannerTitle->setText(QStringLiteral("わたしの部屋"));
 
     auto *shadow = new QGraphicsDropShadowEffect(_bannerTitle);
     shadow->setOffset(2, 2);

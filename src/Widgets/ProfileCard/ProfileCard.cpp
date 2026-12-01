@@ -7,6 +7,10 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QLabel>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QVBoxLayout>
 
 #include "Core/Paltette/Palette.h"
@@ -19,7 +23,9 @@ constexpr int kCornerRadius = 16;
 ProfileCard::ProfileCard(QWidget *parent) :
     QWidget(parent),
     _cardLayout(new QVBoxLayout(this)),
-    _avatar(new AvatarButton(this))
+    _avatar(new AvatarButton(this)),
+    _name(new QLabel(this)),
+    _bio(new QLabel(this))
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     setAttribute(Qt::WA_TranslucentBackground, false);
@@ -28,6 +34,22 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _cardLayout->setContentsMargins(10, 10, 10, 10);
     _cardLayout->setSpacing(10);
     _cardLayout->addWidget(_avatar);
+    QFile profile(":/Profiles/Profile.json");
+    if (profile.open(QIODevice::ReadOnly))
+    {
+        const auto config = QJsonDocument::fromJson(profile.readAll()).object();
+        _name->setText(config.value("name").toString());
+        _bio->setText(config.value("bio").toString());
+    }
+    _name->setAlignment(Qt::AlignCenter);
+    _bio->setAlignment(Qt::AlignCenter);
+    _bio->setWordWrap(true);
+    QFont nameFont = _name->font();
+    nameFont.setBold(true);
+    nameFont.setPixelSize(20);
+    _name->setFont(nameFont);
+    _cardLayout->addWidget(_name);
+    _cardLayout->addWidget(_bio);
 
     // 异步加载头像（后端请求 → 失败回退本地 qrc 资源）
     connect(&ResourceManager::manager(), &ResourceManager::avatarReady, _avatar, &AvatarButton::setAvatarPixmap);
@@ -37,6 +59,8 @@ ProfileCard::ProfileCard(QWidget *parent) :
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ProfileCard::update));
     connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, QOverload<>::of(&ProfileCard::update));
     connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &ProfileCard::reSetLayout);
+    connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::reSetLayout);
+    reSetLayout();
 }
 
 // ── 绘制圆角卡片背景 + 边框（颜色直接从 Palette 获取） ──
@@ -75,6 +99,13 @@ void ProfileCard::reSetLayout()
 
     _cardLayout->setContentsMargins(margin, margin, margin, margin);
     _cardLayout->setSpacing(margin);
+
+    QPalette namePalette = _name->palette();
+    namePalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::DeepText]);
+    _name->setPalette(namePalette);
+    QPalette bioPalette = _bio->palette();
+    bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::ContentMeta]);
+    _bio->setPalette(bioPalette);
 
     update();
 }

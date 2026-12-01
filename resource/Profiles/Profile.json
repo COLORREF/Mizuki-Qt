@@ -4,21 +4,23 @@
   "socialLinks": [
     {
       "name": "Bilibili",
-      "url": "https://space.bilibili.com/1843315943",
-      "iconStyle": "AntDesignIcons",
-      "icon": "Bilibili"
+      "url": "https://space.bilibili.com/701864046"
     },
     {
       "name": "Gitee",
-      "url": "https://gitee.com/COLORREF/Mizuki-Qt",
-      "iconStyle": "BootstrapIcons",
-      "icon": "Git"
+      "url": "https://gitee.com/matsuzakayuki"
     },
     {
       "name": "GitHub",
-      "url": "https://github.com/COLORREF/Mizuki-Qt",
-      "iconStyle": "BootstrapIcons",
-      "icon": "Github"
+      "url": "https://github.com/matsuzaka-yuki"
+    },
+    {
+      "name": "Codeberg",
+      "url": "https://codeberg.org"
+    },
+    {
+      "name": "Discord",
+      "url": "https://discord.gg/MqW6TcQtVM"
     }
   ]
 }

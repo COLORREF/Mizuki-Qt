@@ -24,6 +24,7 @@ AvatarButton::AvatarButton(QWidget *parent) :
 void AvatarButton::setAvatarPixmap(const QPixmap &pixmap)
 {
     _sourcePixmap = pixmap;
+    recalcSizeAndPixmap();
 }
 
 void AvatarButton::recalcSizeAndPixmap()

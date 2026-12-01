@@ -24,8 +24,8 @@ namespace ResourcePath
     {
         // 字体
         inline const QStringList Fonts = {
-            QStringLiteral("font/DreamHanSansCN/DreamHanSansCN-W9.ttf"),
-            QStringLiteral("font/ZenMaruGothic-Medium.ttf"),
+            QStringLiteral("font/Mizuki/ZenMaruGothic-Medium.ttf"),
+            QStringLiteral("font/Mizuki/loli.ttf"),
         };
 
         // 图片子目录名
@@ -46,7 +46,7 @@ namespace ResourcePath
 
         inline QString avatarUrl()
         {
-            return QStringLiteral("Images/Profile/avatar.jpg");
+            return QStringLiteral("Images/Profile/avatar.webp");
         }
     }
 
@@ -62,7 +62,7 @@ namespace ResourcePath
         }
 
         // 头像兜底图片
-        inline constexpr auto FallbackAvatar = ":/image/avatar.jpg";
+        inline constexpr auto FallbackAvatar = ":/image/Mizuki/avatar.webp";
 
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";

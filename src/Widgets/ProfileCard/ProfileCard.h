@@ -10,6 +10,7 @@
 
 class AvatarButton;
 class QVBoxLayout;
+class QLabel;
 
 class ProfileCard : public QWidget
 {
@@ -24,6 +25,8 @@ protected:
 private:
     QVBoxLayout *_cardLayout;
     AvatarButton *_avatar;
+    QLabel *_name;
+    QLabel *_bio;
 
 private slots:
     void reSetLayout();
