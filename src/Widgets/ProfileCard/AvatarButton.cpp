@@ -29,26 +29,7 @@ void AvatarButton::setAvatarPixmap(const QPixmap &pixmap)
 
 void AvatarButton::recalcSizeAndPixmap()
 {
-    const auto window_w = static_cast<qreal>(window()->width());
-
-    int margin; // 父布局边距
-    if (window_w <= 1280.0 || window_w > 1946.0)
-        margin = 12;
-    else if (window_w < 1765.0)
-        margin = 10;
-    else
-        margin = 11;
-
-    qreal bar_width; // 侧边栏宽度 = ProFile宽度
-    if (window_w <= 1280.0 || window_w >= 2015.0)
-        bar_width = 280.0;
-    else if (window_w <= 1715.0)
-        bar_width = 238.0;
-    else
-        bar_width = 0.139766 * window_w - 1.65575;
-    const int bar_width_i = qRound(bar_width);
-
-    const int wh = bar_width_i - margin - margin;
+    const int wh = qMax(1, width());
     setFixedHeight(wh);
 
     if (!_sourcePixmap.isNull())
@@ -80,4 +61,10 @@ void AvatarButton::paintEvent(QPaintEvent *event)
     const int x = (width() - _scaledPixmap.width()) / 2;
     const int y = (height() - _scaledPixmap.height()) / 2;
     painter.drawPixmap(x, y, _scaledPixmap);
+}
+
+void AvatarButton::resizeEvent(QResizeEvent *event)
+{
+    QPushButton::resizeEvent(event);
+    recalcSizeAndPixmap();
 }

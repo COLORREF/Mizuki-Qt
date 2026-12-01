@@ -26,6 +26,7 @@ public:
     void setAvatarPixmap(const QPixmap &pixmap);
 
 protected:
+    void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private slots:

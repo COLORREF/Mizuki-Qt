@@ -1,4 +1,5 @@
-﻿//
+#include "Core/SizeManager/ResponsiveLayout.h"
+//
 // Created by TX on 2026/6/12.
 //
 
@@ -41,9 +42,8 @@ BasicFramework::BasicFramework(QWidget *parent) :
 
 void BasicFramework::setSize() const
 {
-    const int vw = qRound(window()->width() / window()->devicePixelRatio());
-    const double s = vw > 1280 ? qBound(0.85, vw / 2000.0, 1.0) : 1.0;
-    const int titlePx = vw >= 1280 ? qRound(96.0 * s) : vw >= 768 ? qRound(64.0 * s) : vw >= 480 ? 53 : 45;
+    const int vw = window()->width();
+    const int titlePx = ResponsiveLayout::forWidth(vw).titleSize;
     QFont f2 = _bannerTitle->font();
     f2.setPixelSize(titlePx);
     _bannerTitle->setFont(f2);
@@ -84,6 +84,10 @@ void BasicFramework::initMainUI()
     _bannerTitle->setFont(indexFont);
     _bannerTitle->setPalette(titlePal);
     _bannerTitle->setAlignment(Qt::AlignmentFlag::AlignCenter);
+    _bannerTitle->setMinimumWidth(0);
+    _bannerTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
+    _typewriterLabel->setMinimumWidth(0);
+    _typewriterLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
     _bannerTitle->setText(QStringLiteral("わたしの部屋"));
 
     auto *shadow = new QGraphicsDropShadowEffect(_bannerTitle);

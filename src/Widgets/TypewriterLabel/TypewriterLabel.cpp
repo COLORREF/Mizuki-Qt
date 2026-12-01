@@ -1,3 +1,4 @@
+#include "Core/SizeManager/ResponsiveLayout.h"
 //
 // Created by TX on 2026/6/19.
 //
@@ -121,10 +122,8 @@ void TypewriterLabel::tick()
 
 void TypewriterLabel::reSetFontSize()
 {
-    const int vw = qRound(window()->width() / window()->devicePixelRatio());
-    const double s = vw > 1280 ? qBound(0.85, vw / 2000.0, 1.0) : 1.0;
-    const int subPx = vw >= 1280 ? qRound(30.0 * s) : vw >= 768 ? qRound(24.0 * s) : vw >= 480 ? 16 : 14;
-    
+    const int vw = window()->width();
+    const int subPx = ResponsiveLayout::forWidth(vw).subtitleSize;
     QFont f1 = font();
     f1.setPixelSize(subPx);
     setFont(f1);

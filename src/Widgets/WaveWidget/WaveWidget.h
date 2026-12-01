@@ -42,6 +42,7 @@ private:
 
     QTimer _tickTimer; // 28ms 定时器驱动动画 (~35fps)
     QElapsedTimer _elapsed; // 单调递增计时器，动画的统一时间源
+    bool _desktopEnabled = false;
 };
 
 #endif //GITHUBPAGE_WAVEWIDGET_H

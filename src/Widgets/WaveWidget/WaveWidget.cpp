@@ -1,4 +1,5 @@
-﻿//
+#include "Core/SizeManager/ResponsiveLayout.h"
+//
 // Created by TX on 2026/6/17.
 //
 
@@ -31,6 +32,7 @@ constexpr qreal Alpha[] = {0.25, 0.50, 0.75, 1.0}; // 透明度
 WaveWidget::WaveWidget(QWidget *parent) :
     QWidget(parent)
 {
+    hide(); // 等待首次统一尺寸通知，避免窄屏启动时构建波浪缓存
 #ifdef Q_OS_WIN
     _tickTimer.setInterval(17); // ~58fps
 #endif
@@ -100,6 +102,8 @@ void WaveWidget::pathsToPixmap(const qreal offsetRatio, const qreal remainingRat
 
 void WaveWidget::renderLayer()
 {
+    if (!_desktopEnabled || window()->width() < ResponsiveLayout::Desktop)
+        return;
     for (int i = 0; i < 4; ++i) // 4 层全部渲染到 Pixmap
         pathsToPixmap(OffsetRatio[i], RemainingRatio[i], _colors[i], _pixmaps[i]);
 }
@@ -111,6 +115,13 @@ void WaveWidget::renderLayer()
 // fmod 取小数部分实现自动循环，delay 模拟 CSS animation-delay（负延迟）
 void WaveWidget::recalcOffsets()
 {
+    if (window()->width() < ResponsiveLayout::Desktop)
+    {
+        restartCurrentAnimation();
+        return;
+    }
+    if (!_desktopEnabled)
+        return;
     const qint64 t = _elapsed.elapsed(); // 动画已运行毫秒数
     const int w = width();
     for (int i = 0; i < 4; ++i)
@@ -122,6 +133,9 @@ void WaveWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event)
 
+    if (!_desktopEnabled || window()->width() < ResponsiveLayout::Desktop)
+        return;
+
     QPainter painter(this);
     for (int i = 0; i < 4; ++i)
         painter.drawPixmap(_offsets[i], 0, _pixmaps[i]);
@@ -130,9 +144,19 @@ void WaveWidget::paintEvent(QPaintEvent *event)
 void WaveWidget::restartCurrentAnimation()
 {
     _tickTimer.stop(); // 停止动画
-    const int vh = qRound(window()->height() / window()->devicePixelRatio());
-    const int vw = qRound(window()->width() / window()->devicePixelRatio());
-    const qreal ratio = vw >= 1280 ? 0.089 : vw >= 768 ? 0.072 : vw >= 480 ? 0.059 : 0.0476; // 第4层波浪占比视口高度百分比
+    const int vh = window()->height();
+    const int vw = window()->width();
+    _desktopEnabled = vw >= ResponsiveLayout::Desktop;
+    if (!_desktopEnabled)
+    {
+        hide();
+        _elapsed.invalidate();
+        for (auto &pixmap : _pixmaps)
+            pixmap = QPixmap();
+        return;
+    }
+    show();
+    const qreal ratio = 0.089;
     const int waveH = qRound(qBound(50.f, vh * ratio, 150.f) / 0.78125); // 第4层占比整个波浪区域高度的0.78125，计算得到整个波浪区域高度
     setFixedHeight(waveH);
     renderLayer(); // 重新构建 4 层路径 + Pixmap

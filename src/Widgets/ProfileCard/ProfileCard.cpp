@@ -1,3 +1,4 @@
+#include "Core/SizeManager/ResponsiveLayout.h"
 //
 // Created by TX on 2026/6/23.
 //
@@ -87,16 +88,7 @@ void ProfileCard::paintEvent(QPaintEvent *event)
 
 void ProfileCard::reSetLayout()
 {
-    const auto window_w = static_cast<qreal>(window()->width());
-
-    int margin;
-    if (window_w <= 1280.0 || window_w > 1946.0)
-        margin = 12;
-    else if (window_w < 1765.0)
-        margin = 10;
-    else
-        margin = 11;
-
+    constexpr int margin = ResponsiveLayout::CardPadding;
     _cardLayout->setContentsMargins(margin, margin, margin, margin);
     _cardLayout->setSpacing(margin);
 

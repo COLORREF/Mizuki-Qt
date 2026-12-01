@@ -130,9 +130,8 @@ void BannerCarouselWidget::restartCurrentAnimation()
     _fadeOutIdx = -1;
     _opacity = 1.0;
 
-    const int vh = qRound(window()->height() / window()->devicePixelRatio());
-    if (const int bch = qRound(vh * 0.7); bch >= 300)
-        setFixedHeight(bch);
+    const int vh = window()->height();
+    setFixedHeight(qMax(240, qRound(vh * 0.65)));
 
     if (_pixmaps[_current].isNull())
         return;
