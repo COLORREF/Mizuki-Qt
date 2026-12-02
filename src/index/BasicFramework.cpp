@@ -75,8 +75,8 @@ void BasicFramework::initMainUI()
     _typewriterLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     _wave->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Fixed);
 
-    QApplication::setFont(QFont("Zen Maru Gothic", 10));
-    const QFont indexFont("Zen Maru Gothic");
+    QApplication::setFont(QFont("Outfit", 10));
+    const QFont indexFont("Outfit");
     QPalette typewriterPal = _typewriterLabel->palette();
     typewriterPal.setColor(QPalette::ColorRole::WindowText, Qt::GlobalColor::white);
     QPalette titlePal = _bannerTitle->palette();
@@ -93,7 +93,7 @@ void BasicFramework::initMainUI()
     _bannerTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
     _typewriterLabel->setMinimumWidth(0);
     _typewriterLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
-    _bannerTitle->setText(QStringLiteral("わたしの部屋"));
+    _bannerTitle->setText(QStringLiteral("Shirone"));
 
     auto *shadow = new QGraphicsDropShadowEffect(_bannerTitle);
     shadow->setOffset(2, 2);

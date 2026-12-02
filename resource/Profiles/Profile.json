@@ -1,26 +1,18 @@
 {
-  "name": "まつざか ゆき",
-  "bio": "世界は大きい、君は行かなければならない",
+  "name": "Shirone",
+  "bio": "The rain remembers what the sky forgot to say.",
   "socialLinks": [
     {
-      "name": "Bilibili",
-      "url": "https://space.bilibili.com/701864046"
+      "name": "X",
+      "url": "https://x.com"
     },
     {
-      "name": "Gitee",
-      "url": "https://gitee.com/matsuzakayuki"
+      "name": "Steam",
+      "url": "https://store.steampowered.com"
     },
     {
       "name": "GitHub",
-      "url": "https://github.com/matsuzaka-yuki"
-    },
-    {
-      "name": "Codeberg",
-      "url": "https://codeberg.org"
-    },
-    {
-      "name": "Discord",
-      "url": "https://discord.gg/MqW6TcQtVM"
+      "url": "https://github.com/LyraVoid/Shirone"
     }
   ]
 }

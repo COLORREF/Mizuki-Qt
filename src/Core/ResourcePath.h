@@ -24,8 +24,10 @@ namespace ResourcePath
     {
         // 字体
         inline const QStringList Fonts = {
-            QStringLiteral("font/Mizuki/ZenMaruGothic-Medium.ttf"),
-            QStringLiteral("font/Mizuki/loli.ttf"),
+            QStringLiteral("font/Shirone/Yozai-Medium.ttf"),
+            QStringLiteral("font/Shirone/Outfit-400.woff"),
+            QStringLiteral("font/Shirone/Outfit-500.woff"),
+            QStringLiteral("font/Shirone/Outfit-700.woff"),
         };
 
         // 图片子目录名
@@ -62,7 +64,7 @@ namespace ResourcePath
         }
 
         // 头像兜底图片
-        inline constexpr auto FallbackAvatar = ":/image/Mizuki/avatar.webp";
+        inline constexpr auto FallbackAvatar = ":/image/Shirone/avatar.webp";
 
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";

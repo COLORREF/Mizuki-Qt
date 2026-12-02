@@ -4,6 +4,8 @@ Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Shirone](https://github.com/Ly
 
 当前项目仍处于早期开发阶段，已经完成首页基础框架、轮播 Banner、打字机文案、波浪分隔、深浅色主题基础设施、字体/图片资源加载，以及 Django 静态文件和图片 API。
 
+当前资源映射见 `resource/SHIRONE-ASSETS.md`。
+
 ## 参考基准
 
 Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 Shirone 为准。Qt 项目名称暂保留 Mizuki-Qt。Shirone 使用 Material 3 Expressive 设计体系，Qt 端逐步对齐，尚未实现的效果不视为已经完成。
