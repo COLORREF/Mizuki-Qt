@@ -25,9 +25,9 @@ namespace ResourcePath
         // 字体
         inline const QStringList Fonts = {
             QStringLiteral("font/Shirone/Yozai-Medium.ttf"),
-            QStringLiteral("font/Shirone/Outfit-400.woff"),
-            QStringLiteral("font/Shirone/Outfit-500.woff"),
-            QStringLiteral("font/Shirone/Outfit-700.woff"),
+            QStringLiteral("font/Shirone/Outfit-400.ttf"),
+            QStringLiteral("font/Shirone/Outfit-500.ttf"),
+            QStringLiteral("font/Shirone/Outfit-700.ttf"),
         };
 
         // 图片子目录名

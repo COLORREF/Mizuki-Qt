@@ -7,9 +7,11 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPaintEvent>
+#include <QImage>
+#include <QtMath>
 
 
-constexpr qreal kCornerRadius = 12.0; // 圆角半径，对齐 Mizuki rounded-xl
+constexpr qreal kCornerRadius = 12.0; // 圆角半径，对齐 Shirone shape-corner-m
 
 AvatarButton::AvatarButton(QWidget *parent) :
     QPushButton(parent)
@@ -22,6 +24,7 @@ AvatarButton::AvatarButton(QWidget *parent) :
 void AvatarButton::setAvatarPixmap(const QPixmap &pixmap)
 {
     _sourcePixmap = pixmap;
+    _scaledPixmap = QPixmap();
     recalcSizeAndPixmap();
 }
 
@@ -29,13 +32,6 @@ void AvatarButton::recalcSizeAndPixmap()
 {
     const int wh = qMax(1, width());
     setFixedHeight(wh);
-
-    if (!_sourcePixmap.isNull())
-        _scaledPixmap = _sourcePixmap.scaled(
-            QSize(wh, wh),
-            Qt::AspectRatioMode::KeepAspectRatioByExpanding,
-            Qt::TransformationMode::SmoothTransformation
-        );
 
     update();
 }
@@ -46,19 +42,34 @@ void AvatarButton::paintEvent(QPaintEvent *event)
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
 
     // 圆角裁剪路径
     QPainterPath clipPath;
     clipPath.addRoundedRect(rect(), kCornerRadius, kCornerRadius);
     painter.setClipPath(clipPath);
 
-    if (_scaledPixmap.isNull())
+    if (_sourcePixmap.isNull())
         return;
 
-    // 等比放大填充后居中绘制，超出部分由 clipPath 裁剪为圆角
-    const int x = (width() - _scaledPixmap.width()) / 2;
-    const int y = (height() - _scaledPixmap.height()) / 2;
-    painter.drawPixmap(x, y, _scaledPixmap);
+    // QPainter smooth transforms alone undersample large reductions. Pre-filter
+    // the original image to physical output pixels, not logical widget pixels.
+    const qreal dpr = devicePixelRatioF();
+    const QSize pixelSize(qMax(1, qRound(width() * dpr)),
+                          qMax(1, qRound(height() * dpr)));
+    if (_scaledPixmap.isNull() || _cachePixelSize != pixelSize || _cacheDpr != dpr) {
+        const QImage original = _sourcePixmap.toImage();
+        const int side = qMin(original.width(), original.height());
+        const QImage cropped = original.copy((original.width() - side) / 2,
+                                             (original.height() - side) / 2, side, side);
+        _scaledPixmap = QPixmap::fromImage(cropped.scaled(
+            pixelSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+        _scaledPixmap.setDevicePixelRatio(dpr);
+        _cachePixelSize = pixelSize;
+        _cacheDpr = dpr;
+    }
+    // Explicit logical target handles fractional DPR rounding at the edges.
+    painter.drawPixmap(QRectF(rect()), _scaledPixmap, QRectF(_scaledPixmap.rect()));
 }
 
 void AvatarButton::resizeEvent(QResizeEvent *event)

@@ -11,25 +11,10 @@
 #include <QStyleOptionComplex>
 
 #include "Core/Defs.h"
+#include "Core/Paltette/Palette.h"
 #include "Core/Theme/ThemeModeController.h"
 
-// ─────────────────────────────────────────────
-// 硬编码颜色（对齐 FancyUI ColorProfile.json）
-// 始终绘制"激活"态，无关鼠标操作，故不再区分 Normal/Hover
-// ─────────────────────────────────────────────
-namespace ScrollBarColor
-{
-    inline constexpr auto Track = QColor(0xF9, 0xF9, 0xF9); // Light
-    inline constexpr auto TrackDark = QColor(0x2C, 0x2C, 0x2C);
-    inline constexpr auto ThumbLight = QColor(0x8A, 0x8A, 0x8A);
-    inline constexpr auto ThumbDark = QColor(0x9F, 0x9F, 0x9F);
-}
-
-static QColor thumbColor()
-{
-    using namespace ScrollBarColor;
-    return ThemeModeController::controller().isAppDark() ? ThumbDark : ThumbLight;
-}
+static QColor thumbColor() { return Palette::instance()[ColorRole::ScrollbarBg]; }
 
 // ══════════════════════════════════════════════
 //  ScrollBarStyle
@@ -39,6 +24,7 @@ ScrollBarStyle::ScrollBarStyle(QScrollBar *parent) :
     QProxyStyle(nullptr)
 {
     setParent(parent);
+    connect(&Palette::instance(), &Palette::appColorChange, parent, QOverload<>::of(&QWidget::update));
     parent->setAttribute(Qt::WA_OpaquePaintEvent, false);
 }
 
@@ -100,9 +86,8 @@ void ScrollBarStyle::drawComplexControl(ComplexControl control, const QStyleOpti
 
     // ── 轨道背景（直角） ──
     {
-        using namespace ScrollBarColor;
         painter->setBrush(
-            ThemeModeController::controller().isAppDark() ? TrackDark : Track
+            Palette::instance()[ColorRole::PageBg]
         );
     }
     painter->drawRect(rect);

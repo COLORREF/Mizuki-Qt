@@ -15,8 +15,8 @@ enum class Theme
 
 enum class ColorGroups
 {
-    Default, // 默认配色方案：采用色相 240°（蓝），与前端参考网页一致
-    Custom // 自定义配色方案：由用户指定色相（0~360°），亮度和饱和度保持默认
+    Default, // 默认配色方案：采用 Shirone 配置的默认色相
+    Custom // 自定义配色方案：由用户指定色相（0~359°），亮度和饱和度保持默认
 };
 
 enum class Direction
@@ -27,14 +27,7 @@ enum class Direction
     Right
 };
 
-/**
- * 颜色角色 — 语义对齐参考网页 Mizuki 博客的 CSS 变量体系
- *
- * 每个角色在浅色 / 深色模式下各有一组独立的 oklch(L C H) 参数，
- * L（亮度）和 C（饱和度）由设计固定，H（色相）可随调色盘滑块变化。
- * 默认 H = 240°（蓝），对应参考网页的 --configHue: 240。
- */
-
+// Material roles and application aliases registered in ColorProfile.json.
 namespace ColorRoles
 {
     Q_NAMESPACE
@@ -42,9 +35,58 @@ namespace ColorRoles
     enum class ColorRole
     {
         Primary,
+        OnPrimary,
+        PrimaryContainer,
+        OnPrimaryContainer,
+        InversePrimary,
+        PrimaryFixed,
+        PrimaryFixedDim,
+        OnPrimaryFixed,
+        OnPrimaryFixedVariant,
+        Secondary,
+        OnSecondary,
+        SecondaryContainer,
+        OnSecondaryContainer,
+        SecondaryFixed,
+        SecondaryFixedDim,
+        OnSecondaryFixed,
+        OnSecondaryFixedVariant,
+        Tertiary,
+        OnTertiary,
+        TertiaryContainer,
+        OnTertiaryContainer,
+        TertiaryFixed,
+        TertiaryFixedDim,
+        OnTertiaryFixed,
+        OnTertiaryFixedVariant,
+        Error,
+        OnError,
+        ErrorContainer,
+        OnErrorContainer,
+        Surface,
+        SurfaceDim,
+        SurfaceBright,
+        SurfaceContainerLowest,
+        SurfaceContainerLow,
+        SurfaceContainer,
+        SurfaceContainerHigh,
+        SurfaceContainerHighest,
+        OnSurface,
+        SurfaceVariant,
+        OnSurfaceVariant,
+        Outline,
+        OutlineVariant,
+        InverseSurface,
+        InverseOnSurface,
+        Shadow,
+        Scrim,
+        SurfaceTint,
+        PrimaryDim,
+        SecondaryDim,
+        TertiaryDim,
+        ErrorDim,
         PageBg,
         CardBg,
-        CardBgTransparent,
         FloatPanelBg,
         DeepText,
         TitleActive,
@@ -61,7 +103,10 @@ namespace ColorRoles
         ContentMeta,
         SelectionBg,
         LinkUnderline,
+        CardBgTransparent,
         ScrollbarBg,
+        BannerText,
+        BannerShadow,
 
         Last
     };

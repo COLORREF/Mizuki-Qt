@@ -25,7 +25,8 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _cardLayout(new QVBoxLayout(this)),
     _avatar(new AvatarButton(this)),
     _name(new QLabel(this)),
-    _bio(new QLabel(this))
+    _bio(new QLabel(this)),
+    _accent(new QWidget(this))
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     setAttribute(Qt::WA_TranslucentBackground, false);
@@ -33,7 +34,7 @@ ProfileCard::ProfileCard(QWidget *parent) :
 
     constexpr int padding = UiMetrics::CardPadding;
     _cardLayout->setContentsMargins(padding, padding, padding, padding);
-    _cardLayout->setSpacing(padding);
+    _cardLayout->setSpacing(0);
     _cardLayout->addWidget(_avatar);
     QFile profile(":/Profiles/Profile.json");
     if (profile.open(QIODevice::ReadOnly))
@@ -45,16 +46,32 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _name->setAlignment(Qt::AlignCenter);
     _bio->setAlignment(Qt::AlignCenter);
     _bio->setWordWrap(true);
-    // Profile.astro: text-xl name, 1rem biography. Visible only at >=768px (rem=16).
+    // Shirone title-large (22/28), body-medium (14/21). Component-local typography.
     QFont bioFont = _bio->font();
-    bioFont.setPixelSize(16);
+    bioFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
+    bioFont.setPixelSize(14);
     _bio->setFont(bioFont);
     QFont nameFont = _name->font();
+    nameFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
     nameFont.setBold(true);
-    nameFont.setPixelSize(20);
+    nameFont.setPixelSize(22);
     _name->setFont(nameFont);
+    _name->setFixedHeight(28);
+    // The info area has an additional 8px horizontal inset in Profile.astro.
+    _name->setContentsMargins(8, 0, 8, 0);
+    _bio->setContentsMargins(8, 0, 8, 0);
+    _accent->setFixedSize(20, 4);
+    _cardLayout->addSpacing(12);
     _cardLayout->addWidget(_name);
+    _cardLayout->addSpacing(4);
+    _cardLayout->addWidget(_accent, 0, Qt::AlignHCenter);
+    _cardLayout->addSpacing(8);
+    // Rich text supplies the CSS line-height without embedding colors in the text.
+    _bio->setTextFormat(Qt::RichText);
+    _bio->setText(QStringLiteral("<p style='line-height:150%; margin:0'>%1</p>")
+                  .arg(_bio->text().toHtmlEscaped()));
     _cardLayout->addWidget(_bio);
+    _cardLayout->addSpacing(12);
 
     // 异步加载头像（后端请求 → 失败回退本地 qrc 资源）
     connect(&ResourceManager::manager(), &ResourceManager::avatarReady, _avatar, &AvatarButton::setAvatarPixmap);
@@ -93,11 +110,13 @@ void ProfileCard::updateColors()
 {
 
     QPalette namePalette = _name->palette();
-    namePalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::DeepText]);
+    namePalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurface]);
     _name->setPalette(namePalette);
     QPalette bioPalette = _bio->palette();
-    bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::ContentMeta]);
+    bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
     _bio->setPalette(bioPalette);
+    _accent->setStyleSheet(QStringLiteral("background-color:%1; border-radius:2px;")
+        .arg(Palette::instance()[ColorRole::Primary].name()));
 
     update();
 }

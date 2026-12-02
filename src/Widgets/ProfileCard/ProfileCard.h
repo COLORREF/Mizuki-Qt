@@ -27,6 +27,7 @@ private:
     AvatarButton *_avatar;
     QLabel *_name;
     QLabel *_bio;
+    QWidget *_accent;
 
 private slots:
     void updateColors();

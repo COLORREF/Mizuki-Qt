@@ -27,7 +27,7 @@ public:
 
     ResourceManager &operator=(const ResourceManager &) = delete;
 
-    void loadFonts(); // 异步下载注册梦源黑体 (W5/W7/W9) + loli 体 + Zen Maru Gothic
+    void loadFonts(); // 异步下载并注册 Outfit / Yozai 字体
 
 public slots:
     void loadHomeImage(); // 异步顺序请求一张主页图片（1 → max → 1 循环）

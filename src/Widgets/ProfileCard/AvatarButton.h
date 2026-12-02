@@ -8,12 +8,12 @@
 #include <QPushButton>
 
 /**
- * 头像按钮 — 圆形图片 + 可点击跳转
+ * 头像按钮 — 圆角图片 + 可点击跳转
  *
- * 参考 Mizuki 博客 Profile 卡片的头像区域：
+ * 参考 Shirone Profile 卡片的头像区域：
  *   - 不绘制 QPushButton 默认样式，只在 paintEvent 中绘制图片
  *   - 12px 圆角、等比缩放居中显示
- *   - 缩放依据控件实际尺寸，由 resizeEvent 和新图片到达触发
+ *   - 按目标物理像素预缩放，缓存同时跟踪控件尺寸与 DPR
  */
 class AvatarButton : public QPushButton
 {
@@ -30,12 +30,14 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private slots:
-    /// 保持正方形，并按实际宽度更新图片缓存
+    /// 保持正方形并请求重绘
     void recalcSizeAndPixmap();
 
 private:
-    QPixmap _sourcePixmap;   // 原始图片
-    QPixmap _scaledPixmap;   // 缩放缓存
+    QPixmap _sourcePixmap;   // 原始图片，始终保留用于重新采样
+    QPixmap _scaledPixmap;
+    QSize _cachePixelSize;
+    qreal _cacheDpr = 0;
 };
 
 #endif //MIZUKI_QT_AVATARBUTTON_H

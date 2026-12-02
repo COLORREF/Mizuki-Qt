@@ -34,8 +34,13 @@ void ResourceManager::loadFonts()
                 [this, reply, url, completed, total]() {
                     if (reply->error() != QNetworkReply::NoError)
                         qWarning() << "字体下载失败:" << url << reply->errorString();
-                    else
-                        QFontDatabase::addApplicationFontFromData(reply->readAll());
+                    else {
+                        const int id = QFontDatabase::addApplicationFontFromData(reply->readAll());
+                        if (id < 0)
+                            qWarning() << "Font registration failed:" << url;
+                        else
+                            qDebug() << "Font registered:" << url << QFontDatabase::applicationFontFamilies(id);
+                    }
                     reply->deleteLater();
                     (*completed)++;
                     if (*completed >= total)

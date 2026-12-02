@@ -1,3 +1,4 @@
+#include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 //
 // Created by TX on 2026/6/12.
@@ -75,12 +76,15 @@ void BasicFramework::initMainUI()
     _typewriterLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     _wave->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Fixed);
 
-    QApplication::setFont(QFont("Outfit", 10));
-    const QFont indexFont("Outfit");
+    // Match the reference body/CJK font stack. Use logical pixels, like CSS px.
+    QFont indexFont;
+    indexFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
+    indexFont.setPixelSize(16);
+    QApplication::setFont(indexFont);
     QPalette typewriterPal = _typewriterLabel->palette();
-    typewriterPal.setColor(QPalette::ColorRole::WindowText, Qt::GlobalColor::white);
+    typewriterPal.setColor(QPalette::ColorRole::WindowText, Palette::instance()[ColorRole::BannerText]);
     QPalette titlePal = _bannerTitle->palette();
-    titlePal.setColor(QPalette::ColorRole::WindowText, Qt::GlobalColor::white);
+    titlePal.setColor(QPalette::ColorRole::WindowText, Palette::instance()[ColorRole::BannerText]);
 
     _typewriterLabel->setFont(indexFont);
     _typewriterLabel->setPalette(typewriterPal);
@@ -98,7 +102,7 @@ void BasicFramework::initMainUI()
     auto *shadow = new QGraphicsDropShadowEffect(_bannerTitle);
     shadow->setOffset(2, 2);
     shadow->setBlurRadius(12);
-    shadow->setColor(QColor(0, 0, 0, 128));
+    shadow->setColor(Palette::instance()[ColorRole::BannerShadow]);
     _bannerTitle->setGraphicsEffect(shadow);
 
     #ifdef Q_OS_WIN

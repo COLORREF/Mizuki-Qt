@@ -4,6 +4,7 @@
         <file>image/2.webp</file>
         <file>image/Shirone/avatar.webp</file>
         <file>Profiles/Palette/ColorProfile.json</file>
+        <file>Profiles/Palette/ShironeSchemes.json</file>
         <file>Profiles/Profile.json</file>
     </qresource>
 </RCC>
