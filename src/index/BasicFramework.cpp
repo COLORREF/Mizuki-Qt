@@ -33,20 +33,25 @@ BasicFramework::BasicFramework(QWidget *parent) :
     setWidget(_scrollContent);
     setWidgetResizable(true);
 
-    connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &BasicFramework::setSize);
+    connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this, &BasicFramework::applyLayout);
     connect(_bannerCarousel, &BannerCarouselWidget::nextImageNeeded, &ResourceManager::manager(), &ResourceManager::loadHomeImage);
     connect(&ResourceManager::manager(), &ResourceManager::homeImageReady, _bannerCarousel, &BannerCarouselWidget::setPixmap);
     connect(&ResourceManager::manager(), &ResourceManager::allFontsLoaded, this, &BasicFramework::initMainUI);
     ResourceManager::manager().loadFonts();
 }
 
-void BasicFramework::setSize() const
+void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics) const
 {
-    const int vw = window()->width();
-    const int titlePx = ResponsiveLayout::forWidth(vw).titleSize;
-    QFont f2 = _bannerTitle->font();
-    f2.setPixelSize(titlePx);
-    _bannerTitle->setFont(f2);
+    _content->applyLayout(metrics);
+    _bannerCarousel->setFixedHeight(metrics.bannerHeight);
+    _wave->setFixedHeight(metrics.waveHeight);
+    _wave->setAnimationEnabled(metrics.waveHeight > 0);
+    QFont title = _bannerTitle->font();
+    title.setPixelSize(metrics.titleSize);
+    _bannerTitle->setFont(title);
+    QFont subtitle = _typewriterLabel->font();
+    subtitle.setPixelSize(metrics.subtitleSize);
+    _typewriterLabel->setFont(subtitle);
 }
 
 void BasicFramework::initMainUI()
@@ -100,5 +105,6 @@ void BasicFramework::initMainUI()
         resize(1000, 562);
     #endif
 
+    applyLayout(SizeManager::manager()->metrics());
     emit _bannerCarousel->nextImageNeeded();
 }

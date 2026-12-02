@@ -1,16 +1,19 @@
 # Mizuki-Qt
 
-Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Mizuki](https://github.com/LyraVoid/Mizuki) 外观体验的个人博客项目。项目目标不是移植原项目源码，而是用完全不同的技术栈重新实现一个可在桌面端和 WebAssembly 环境运行的博客前端，并使用 Django 提供轻量后端与静态资源服务。
+Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone) 外观体验的个人博客项目。项目目标不是移植原项目源码，而是用完全不同的技术栈重新实现一个可在桌面端和 WebAssembly 环境运行的博客前端，并使用 Django 提供轻量后端与静态资源服务。
 
 当前项目仍处于早期开发阶段，已经完成首页基础框架、轮播 Banner、打字机文案、波浪分隔、深浅色主题基础设施、字体/图片资源加载，以及 Django 静态文件和图片 API。
 
-## 与 Mizuki 的关系
+## 参考基准
 
-本项目仅在视觉和交互方向上参考 Mizuki，没有使用 Mizuki 的源代码。原 Mizuki 是基于 Astro/TypeScript 的静态博客主题，采用 Material Design 3 风格，并提供文章、标签、归档、评论、搜索、深浅色等完整博客能力；Mizuki-Qt 当前则是一个 Qt/C++ + Django 的重新实现版本，功能范围还在逐步补齐。
+Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 Shirone 为准。Qt 项目名称暂保留 Mizuki-Qt。Shirone 使用 Material 3 Expressive 设计体系，Qt 端逐步对齐，尚未实现的效果不视为已经完成。
+
+当前参考源码：`reference/Shirone`，提交 `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。旧 `reference/Mizuki` 已清理；既有素材的历史来源见 `resource/MIZUKI-ASSETS.md`。参考仓库、依赖与缓存均不提交。
 
 如果你想了解原项目，请访问：
 
-- 原项目：<https://github.com/LyraVoid/Mizuki>
+- 当前参考项目：[Shirone](https://github.com/LyraVoid/Shirone)
+- [在线演示](https://shirone.mysqil.com/) · [文档](https://docs.shirone.mysqil.com/)
 
 ## 技术栈
 
@@ -62,6 +65,19 @@ Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Mizuki](https://github.com/Lyr
 
 ## 本地开发
 
+Shirone 参考站点已在 `reference/Shirone` 内配置 Node 26.13.0 和 pnpm 11.28.2，默认语言为简体中文。运行时、依赖、缓存和产物均保存在该目录内，不使用全局安装：
+
+```powershell
+cd reference/Shirone
+.\local-pnpm.ps1 dev --host 127.0.0.1 --port 4321
+# 检查与生产预览
+.\local-pnpm.ps1 check
+.\local-pnpm.ps1 build
+.\local-pnpm.ps1 preview --host 127.0.0.1 --port 4321
+```
+
+本地环境说明见 `reference/Shirone/LOCAL-SETUP.md`。该目录被 Git 忽略，上述命令用于当前工作区已经配置的参考环境。
+
 准备环境：
 
 1. 安装 Qt 6，并确保包含 Widgets、Network 等模块。
@@ -100,11 +116,11 @@ WebAssembly 构建产物会在构建后自动复制到 `run/server/www`，再由
 
 ## 开源协议
 
-本项目未使用 Mizuki 源码，仅参考外观并重新实现。
+Qt 界面采用 C++ 重新实现。现有部分素材复制自旧 Mizuki，来源记录见 `resource/MIZUKI-ASSETS.md`；后续视觉基准为 Shirone。
 
 仓库代码采用 MIT License 发布。项目中使用的字体、图片、Qt、Django 等第三方内容遵循其各自许可证。
 
 ## 致谢
 
-- [LyraVoid/Mizuki](https://github.com/LyraVoid/Mizuki)：视觉与体验参考来源。
+- [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone)：视觉与体验参考来源。
 - Qt、Django 以及相关开源生态。

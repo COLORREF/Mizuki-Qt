@@ -6,6 +6,7 @@
 #define GITHUBPAGE_BASICFRAMEWORK_H
 
 #include <QLabel>
+#include "Core/SizeManager/ResponsiveLayout.h"
 #include <QVBoxLayout>
 
 #include "Widgets/ScrollArea/ScrollArea.h"
@@ -35,7 +36,7 @@ private:
     WaveWidget *_wave;
 
 private slots:
-    void setSize() const;
+    void applyLayout(const ResponsiveLayout::Metrics &metrics) const;
 
     void initMainUI();
 };

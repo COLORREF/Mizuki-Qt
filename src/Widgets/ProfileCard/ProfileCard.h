@@ -29,7 +29,7 @@ private:
     QLabel *_bio;
 
 private slots:
-    void reSetLayout();
+    void updateColors();
 };
 
 

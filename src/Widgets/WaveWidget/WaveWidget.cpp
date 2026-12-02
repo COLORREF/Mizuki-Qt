@@ -1,4 +1,4 @@
-#include "Core/SizeManager/ResponsiveLayout.h"
+
 //
 // Created by TX on 2026/6/17.
 //
@@ -8,7 +8,6 @@
 #include <QPainterPath>
 
 #include "Core/Paltette/Palette.h"
-#include "Core/SizeManager/SizeManager.h"
 
 
 constexpr int SamplingAccuracy = 1; // 采样间隔(px)，1=最精细，值越大越粗糙
@@ -32,6 +31,10 @@ constexpr qreal Alpha[] = {0.25, 0.50, 0.75, 1.0}; // 透明度
 WaveWidget::WaveWidget(QWidget *parent) :
     QWidget(parent)
 {
+    _resizeTimer.setSingleShot(true);
+    _resizeTimer.setInterval(100);
+    connect(&_resizeTimer, &QTimer::timeout, this, &WaveWidget::restartCurrentAnimation);
+
     hide(); // 等待首次统一尺寸通知，避免窄屏启动时构建波浪缓存
 #ifdef Q_OS_WIN
     _tickTimer.setInterval(17); // ~58fps
@@ -45,7 +48,6 @@ WaveWidget::WaveWidget(QWidget *parent) :
     // _debounceTimer.setSingleShot(true);
     // _debounceTimer.setInterval(100); // resize 停止后等 100ms 再重建，避免连续 resize 反复渲
     // connect(&_debounceTimer, &QTimer::timeout, this, &WaveWidget::restartCurrentAnimation);
-    connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &WaveWidget::restartCurrentAnimation);
 
     updateFillColors();
     connect(&Palette::instance(), &Palette::appColorChange, this, &WaveWidget::updateFillColors);
@@ -102,7 +104,7 @@ void WaveWidget::pathsToPixmap(const qreal offsetRatio, const qreal remainingRat
 
 void WaveWidget::renderLayer()
 {
-    if (!_desktopEnabled || window()->width() < ResponsiveLayout::Desktop)
+    if (!_desktopEnabled)
         return;
     for (int i = 0; i < 4; ++i) // 4 层全部渲染到 Pixmap
         pathsToPixmap(OffsetRatio[i], RemainingRatio[i], _colors[i], _pixmaps[i]);
@@ -115,11 +117,6 @@ void WaveWidget::renderLayer()
 // fmod 取小数部分实现自动循环，delay 模拟 CSS animation-delay（负延迟）
 void WaveWidget::recalcOffsets()
 {
-    if (window()->width() < ResponsiveLayout::Desktop)
-    {
-        restartCurrentAnimation();
-        return;
-    }
     if (!_desktopEnabled)
         return;
     const qint64 t = _elapsed.elapsed(); // 动画已运行毫秒数
@@ -133,7 +130,7 @@ void WaveWidget::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event)
 
-    if (!_desktopEnabled || window()->width() < ResponsiveLayout::Desktop)
+    if (!_desktopEnabled)
         return;
 
     QPainter painter(this);
@@ -144,23 +141,33 @@ void WaveWidget::paintEvent(QPaintEvent *event)
 void WaveWidget::restartCurrentAnimation()
 {
     _tickTimer.stop(); // 停止动画
-    const int vh = window()->height();
-    const int vw = window()->width();
-    _desktopEnabled = vw >= ResponsiveLayout::Desktop;
     if (!_desktopEnabled)
-    {
-        hide();
-        _elapsed.invalidate();
-        for (auto &pixmap : _pixmaps)
-            pixmap = QPixmap();
         return;
-    }
-    show();
-    const qreal ratio = 0.089;
-    const int waveH = qRound(qBound(50.f, vh * ratio, 150.f) / 0.78125); // 第4层占比整个波浪区域高度的0.78125，计算得到整个波浪区域高度
-    setFixedHeight(waveH);
     renderLayer(); // 重新构建 4 层路径 + Pixmap
     _elapsed.start(); // 重置时钟
     recalcOffsets(); // 立即算初始偏移，避免首帧空白
     _tickTimer.start(); // 启动定时器驱动
+}
+
+void WaveWidget::setAnimationEnabled(bool enabled)
+{
+    if (_desktopEnabled == enabled)
+        return;
+    _desktopEnabled = enabled;
+    setVisible(enabled);
+    if (enabled)
+        restartCurrentAnimation();
+    else {
+        _tickTimer.stop();
+        _resizeTimer.stop();
+        _elapsed.invalidate();
+        for (auto &pixmap : _pixmaps)
+            pixmap = QPixmap();
+    }
+}
+
+void WaveWidget::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    _resizeTimer.start();
 }

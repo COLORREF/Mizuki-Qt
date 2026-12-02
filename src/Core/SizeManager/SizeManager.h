@@ -5,6 +5,7 @@
 #ifndef MIZUKI_QT_SIZEMANAGER_H
 #define MIZUKI_QT_SIZEMANAGER_H
 #include <QObject>
+#include "ResponsiveLayout.h"
 
 
 class SizeManager : public QObject
@@ -16,8 +17,15 @@ class SizeManager : public QObject
 public:
     static SizeManager *manager();
 
+    const ResponsiveLayout::Metrics &metrics() const { return _metrics; }
+    void setViewportSize(QSize size);
+
 signals:
-    void sizeAdjustmentCompleted();
+    void layoutMetricsChanged(const ResponsiveLayout::Metrics &metrics);
+
+private:
+    QSize _viewport;
+    ResponsiveLayout::Metrics _metrics = layoutForViewport(QSize(640, 480));
 };
 
 

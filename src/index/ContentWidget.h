@@ -6,6 +6,7 @@
 #define MIZUKI_QT_CONTENTWIDGET_H
 
 #include <QWidget>
+#include "Core/SizeManager/ResponsiveLayout.h"
 
 class QVBoxLayout;
 class ProfileCard;
@@ -18,6 +19,7 @@ class ContentWidget : public QWidget
 public:
     explicit ContentWidget(QWidget *parent);
     ~ContentWidget() override;
+    void applyLayout(const ResponsiveLayout::Metrics &metrics) const;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -33,8 +35,7 @@ private:
     QVBoxLayout *_leftBarLayout;
     ProfileCard *_profileCard;
 
-private slots:
-    void setSize() const;
+
 };
 
 

@@ -1,6 +1,8 @@
-# Mizuki 外观资源对照
+# 既有 Mizuki 素材来源记录
 
-来源：`reference/Mizuki`，提交 `dbdd3eb039e5e92f9375f5f8f79c3589cdf6ca16`。复制的资源用于当前 Qt 外观复刻；上游仓库及素材许可见 `reference/Mizuki/LICENSE`、`LICENSE.MIT` 和各素材来源说明。发布时需逐项确认图片与字体的授权。
+后续开发唯一参考项目为 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone)。下表仅记录当前已复制素材的真实历史来源，不代表继续采用旧项目的设计参数。
+
+历史来源：[已归档的 LyraVoid/Mizuki](https://github.com/LyraVoid/Mizuki)，提交 `dbdd3eb039e5e92f9375f5f8f79c3589cdf6ca16`。复制的资源用于当前 Qt 外观复刻；旧参考仓库已删除，上游仓库许可副本保存在 `resource/licenses/Mizuki/`；素材仍需结合各自来源说明。发布时需逐项确认图片与字体的授权。
 
 替换前的 Qt 资源和文案可从本仓库提交 `0b5e24320d3828d5af948d8bcd7e12e938252b45` 恢复。对应路径包括 `resource/image/`、`run/server/www/Images/`、`run/server/www/font/`、`resource/Profiles/Profile.json`、`src/index/BasicFramework.cpp` 和 `src/Widgets/TypewriterLabel/TypewriterLabel.cpp`。其中旧首页图片、头像与字体用于服务端加载及网络失败回退；旧源码含标题和打字机文案。恢复时按需从该提交提取单个文件，避免覆盖此后其他修改。
 

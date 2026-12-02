@@ -7,7 +7,6 @@
 #include <QPainter>
 #include <QVariantAnimation>
 
-#include "Core/SizeManager/SizeManager.h"
 
 constexpr int aniDuration = 4200;
 constexpr qreal kZoomStart = 1.03;
@@ -21,7 +20,10 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
     _zoomAni{new QVariantAnimation(this), new QVariantAnimation(this)},
     _opacityAni{new QVariantAnimation(this)}
 {
-    connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &BannerCarouselWidget::restartCurrentAnimation);
+    _resizeTimer.setSingleShot(true);
+    _resizeTimer.setInterval(100);
+    connect(&_resizeTimer, &QTimer::timeout, this, &BannerCarouselWidget::restartCurrentAnimation);
+
 
     // 两张图各自的放大动画
     for (const auto i: _zoomAni)
@@ -130,8 +132,7 @@ void BannerCarouselWidget::restartCurrentAnimation()
     _fadeOutIdx = -1;
     _opacity = 1.0;
 
-    const int vh = window()->height();
-    setFixedHeight(qMax(240, qRound(vh * 0.65)));
+
 
     if (_pixmaps[_current].isNull())
         return;
@@ -178,4 +179,10 @@ void BannerCarouselWidget::onFadeOutStart()
     _current = !_current;
     restartZoomForCurrent(); // 不停旧图 zoom/opacity，仅构建新图缓存 + 启动新 zoom
     _opacityAni->start(); // 旧图开始 1→0 淡出
+}
+
+void BannerCarouselWidget::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    _resizeTimer.start();
 }

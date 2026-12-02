@@ -13,7 +13,7 @@
  * 参考 Mizuki 博客 Profile 卡片的头像区域：
  *   - 不绘制 QPushButton 默认样式，只在 paintEvent 中绘制图片
  *   - 12px 圆角、等比缩放居中显示
- *   - 缩放操作由外部（ProfileCard）驱动，仅在窗口大小调整结束后执行
+ *   - 缩放依据控件实际尺寸，由 resizeEvent 和新图片到达触发
  */
 class AvatarButton : public QPushButton
 {
@@ -30,7 +30,7 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private slots:
-    /// SizeManager 驱动：先设固定尺寸，再缩放图片缓存，最后刷新
+    /// 保持正方形，并按实际宽度更新图片缓存
     void recalcSizeAndPixmap();
 
 private:

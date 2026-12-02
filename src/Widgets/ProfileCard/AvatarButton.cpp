@@ -8,7 +8,6 @@
 #include <QPainterPath>
 #include <QPaintEvent>
 
-#include "Core/SizeManager/SizeManager.h"
 
 constexpr qreal kCornerRadius = 12.0; // 圆角半径，对齐 Mizuki rounded-xl
 
@@ -18,7 +17,6 @@ AvatarButton::AvatarButton(QWidget *parent) :
     setFlat(true);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &AvatarButton::recalcSizeAndPixmap);
 }
 
 void AvatarButton::setAvatarPixmap(const QPixmap &pixmap)

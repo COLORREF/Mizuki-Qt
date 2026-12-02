@@ -25,6 +25,7 @@ signals:
     void nextImageNeeded();
 
 protected:
+    void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:
@@ -38,6 +39,9 @@ private:
     QTimer _fadeInOutTimer; // 淡出触发计时器
     bool _current = false; // 当前图片槽位
     int _fadeOutIdx = -1; // 正在淡出的图片槽位（-1 表示无淡出进行中）
+
+private:
+    QTimer _resizeTimer; // Local cache rebuild debounce; layout changes remain immediate.
 
 private slots:
     void onZoom0Changed(const QVariant &value);

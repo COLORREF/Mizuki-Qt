@@ -14,7 +14,7 @@
 #include <QVBoxLayout>
 
 #include "Core/Paltette/Palette.h"
-#include "Core/SizeManager/SizeManager.h"
+#include "Core/SizeManager/UiMetrics.h"
 #include "Core/Theme/ThemeModeController.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 
@@ -34,7 +34,7 @@ ContentWidget::ContentWidget(QWidget *parent) :
 
     constexpr QSizePolicy parcel_policy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Preferred);
     _parcel->setSizePolicy(parcel_policy);
-    _parcel->setMaximumWidth(ResponsiveLayout::PageWidth);
+    _parcel->setMaximumWidth(UiMetrics::PageWidth);
     _middleBar->setMinimumWidth(0);
 
     _parcelLayout->setSpacing(15);
@@ -68,18 +68,20 @@ ContentWidget::ContentWidget(QWidget *parent) :
     auto *right = new QVBoxLayout(_rightBar);
     posts->setContentsMargins(0, 0, 0, 0);
     right->setContentsMargins(0, 0, 0, 0);
-    posts->setSpacing(ResponsiveLayout::Gap);
-    right->setSpacing(ResponsiveLayout::Gap);
+    posts->setSpacing(UiMetrics::Gap);
+    right->setSpacing(UiMetrics::Gap);
     auto addPlaceholder = [this](QVBoxLayout *layout, const QString &text, int height) {
         auto *block = new QLabel(text, this);
+        block->setObjectName("layoutPlaceholder");
+        block->setProperty("cardRadius", UiMetrics::CardRadius);
         block->setAlignment(Qt::AlignCenter);
         block->setMinimumWidth(0);
         block->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         block->setFixedHeight(height);
         auto recolor = [block]() {
-            block->setStyleSheet(QString("background:%1; color:%2; border-radius:16px;")
+            block->setStyleSheet(QString("background:%1; color:%2; border-radius:%3px;")
                 .arg(Palette::instance()[ColorRole::CardBg].name(),
-                     Palette::instance()[ColorRole::ContentMeta].name()));
+                     Palette::instance()[ColorRole::ContentMeta].name()).arg(block->property("cardRadius").toInt()));
         };
         connect(&Palette::instance(), &Palette::appColorChange, block, recolor);
         recolor();
@@ -92,12 +94,11 @@ ContentWidget::ContentWidget(QWidget *parent) :
     addPlaceholder(right, QStringLiteral("分类"), 180);
     posts->addStretch();
     right->addStretch();
-    setSize();
+
 
     // 色相 / 主题切换 → 重绘背景
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ContentWidget::update));
     connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, QOverload<>::of(&ContentWidget::update));
-    connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &ContentWidget::setSize);
 }
 
 ContentWidget::~ContentWidget() {}
@@ -110,13 +111,25 @@ void ContentWidget::paintEvent(QPaintEvent *event)
     painter.fillRect(rect(), Palette::instance()[ColorRole::PageBg]);
 }
 
-void ContentWidget::setSize() const
+void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics) const
 {
-    const auto metrics = ResponsiveLayout::forWidth(window()->width());
-    _parcelLayout->setSpacing(ResponsiveLayout::Gap);
-    _parcelLayout->setContentsMargins(metrics.margin, 16, metrics.margin, 16);
+    _parcelLayout->setSpacing(metrics.gap);
+    _parcelLayout->setContentsMargins(metrics.margin, metrics.gap, metrics.margin, metrics.gap);
+    for (QWidget *column : {_middleBar, _rightBar})
+        column->layout()->setSpacing(metrics.gap);
+    for (auto *block : findChildren<QLabel *>("layoutPlaceholder")) {
+        block->setProperty("cardRadius", metrics.cardRadius);
+        block->setStyleSheet(QString("background:%1; color:%2; border-radius:%3px;")
+            .arg(Palette::instance()[ColorRole::CardBg].name(),
+                 Palette::instance()[ColorRole::ContentMeta].name()).arg(metrics.cardRadius));
+    }
     _leftBar->setVisible(metrics.leftVisible);
     _rightBar->setVisible(metrics.rightVisible);
-    _leftBar->setFixedWidth(ResponsiveLayout::SidebarWidth);
-    _rightBar->setFixedWidth(ResponsiveLayout::SidebarWidth);
+    // Below lg, Shirone places the primary sidebar after the main content.
+    _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    _parcelLayout->removeWidget(_leftBar);
+    _parcelLayout->insertWidget(metrics.stacked ? 1 : 0, _leftBar);
+    _leftBar->setMinimumWidth(metrics.stacked ? 0 : UiMetrics::SidebarWidth);
+    _leftBar->setMaximumWidth(metrics.stacked ? QWIDGETSIZE_MAX : UiMetrics::SidebarWidth);
+    _rightBar->setFixedWidth(UiMetrics::SidebarWidth);
 }

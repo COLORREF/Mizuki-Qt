@@ -1,4 +1,4 @@
-#include "Core/SizeManager/ResponsiveLayout.h"
+#include "Core/SizeManager/UiMetrics.h"
 //
 // Created by TX on 2026/6/23.
 //
@@ -16,10 +16,9 @@
 
 #include "Core/Paltette/Palette.h"
 #include "Core/ResourceManager/ResourceManager.h"
-#include "Core/SizeManager/SizeManager.h"
 #include "Core/Theme/ThemeModeController.h"
 
-constexpr int kCornerRadius = 16;
+constexpr int kCornerRadius = UiMetrics::CardRadius;
 
 ProfileCard::ProfileCard(QWidget *parent) :
     QWidget(parent),
@@ -32,8 +31,9 @@ ProfileCard::ProfileCard(QWidget *parent) :
     setAttribute(Qt::WA_TranslucentBackground, false);
     setAutoFillBackground(false);
 
-    _cardLayout->setContentsMargins(10, 10, 10, 10);
-    _cardLayout->setSpacing(10);
+    constexpr int padding = UiMetrics::CardPadding;
+    _cardLayout->setContentsMargins(padding, padding, padding, padding);
+    _cardLayout->setSpacing(padding);
     _cardLayout->addWidget(_avatar);
     QFile profile(":/Profiles/Profile.json");
     if (profile.open(QIODevice::ReadOnly))
@@ -45,6 +45,10 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _name->setAlignment(Qt::AlignCenter);
     _bio->setAlignment(Qt::AlignCenter);
     _bio->setWordWrap(true);
+    // Profile.astro: text-xl name, 1rem biography. Visible only at >=768px (rem=16).
+    QFont bioFont = _bio->font();
+    bioFont.setPixelSize(16);
+    _bio->setFont(bioFont);
     QFont nameFont = _name->font();
     nameFont.setBold(true);
     nameFont.setPixelSize(20);
@@ -59,9 +63,8 @@ ProfileCard::ProfileCard(QWidget *parent) :
     // 色相 / 主题切换 → 重绘
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ProfileCard::update));
     connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, QOverload<>::of(&ProfileCard::update));
-    connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &ProfileCard::reSetLayout);
-    connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::reSetLayout);
-    reSetLayout();
+    connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::updateColors);
+    updateColors();
 }
 
 // ── 绘制圆角卡片背景 + 边框（颜色直接从 Palette 获取） ──
@@ -86,11 +89,8 @@ void ProfileCard::paintEvent(QPaintEvent *event)
     painter.drawRoundedRect(r, kCornerRadius, kCornerRadius);
 }
 
-void ProfileCard::reSetLayout()
+void ProfileCard::updateColors()
 {
-    constexpr int margin = ResponsiveLayout::CardPadding;
-    _cardLayout->setContentsMargins(margin, margin, margin, margin);
-    _cardLayout->setSpacing(margin);
 
     QPalette namePalette = _name->palette();
     namePalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::DeepText]);

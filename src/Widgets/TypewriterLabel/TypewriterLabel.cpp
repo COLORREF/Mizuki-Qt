@@ -1,18 +1,16 @@
-#include "Core/SizeManager/ResponsiveLayout.h"
+
 //
 // Created by TX on 2026/6/19.
 //
 
 #include "TypewriterLabel.h"
 
-#include "Core/SizeManager/SizeManager.h"
 
 TypewriterLabel::TypewriterLabel(QWidget *parent) :
     QLabel(parent)
 {
     setAlignment(Qt::AlignmentFlag::AlignCenter);
     connect(&_timer, &QTimer::timeout, this, &TypewriterLabel::tick);
-    connect(SizeManager::manager(), &SizeManager::sizeAdjustmentCompleted, this, &TypewriterLabel::reSetFontSize);
     setTexts({
         QStringLiteral("特別なことはないけど、君がいると十分です"),
         QStringLiteral("今でもあなたは私の光"),
@@ -118,13 +116,4 @@ void TypewriterLabel::tick()
             }
             break;
     }
-}
-
-void TypewriterLabel::reSetFontSize()
-{
-    const int vw = window()->width();
-    const int subPx = ResponsiveLayout::forWidth(vw).subtitleSize;
-    QFont f1 = font();
-    f1.setPixelSize(subPx);
-    setFont(f1);
 }

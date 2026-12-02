@@ -23,9 +23,14 @@ class WaveWidget : public QWidget
 
 public:
     explicit WaveWidget(QWidget *parent);
+    void setAnimationEnabled(bool enabled);
 
 protected:
+    void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override; // 4 次 drawPixmap，无抗锯齿无 fillPath
+
+private:
+    QTimer _resizeTimer; // Local cache rebuild debounce; layout changes remain immediate.
 
 private slots:
     void restartCurrentAnimation(); // 重建路径+Pixmap，重启时钟

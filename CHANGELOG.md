@@ -1,3 +1,91 @@
+## 2026-12-02
+
+### 本轮提交与参考项目整理
+
+| 提交 | 内容与作用 |
+|:---|:---|
+| `0b5e243` | 本轮开始前的资源基线；旧图片、字体和文案可从该提交按文件恢复，不另存备份目录 |
+| `9ffb0c1` | 清理未接入的 IconEngine、magic_enum 和 5417 个未用图标；精简 Qt 依赖，对齐当时 Mizuki 首页资源，补充资料卡文字，修正 `.venv` 启动脚本 |
+| `2c38090` | 首版统一断点、逻辑像素计算、三栏占位和头像实际尺寸适配；当时依据旧 Mizuki 在窄屏隐藏波浪 |
+| 本次提交 | 重构尺寸规则传递机制，分离共享视觉参数和控件内部参数，切换 Shirone 基准并清理旧参考仓库 |
+
+- 最初拉取的 `reference/Mizuki` 确实是**已经归档的旧项目**（`dbdd3eb`），不是新项目的别名。
+- `reference/Shirone` 是旧项目 README 指向的后继项目 `LyraVoid/Shirone`，当前参考提交为 `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。后续参数、视觉和交互均以它为准。
+- 删除旧参考仓库及其目录内的依赖、缓存和构建产物，只保留 Shirone。已有 Qt 素材保留真实来源记录及上游许可副本，避免错误标成 Shirone 素材。
+- `.gitignore` 已覆盖 `reference/`、`.venv/` 和构建目录；参考仓库及本地环境均不进入提交。
+- 下方此前新增的参数核对条目以及更早日志原样保留，代表对应阶段的判断；与本节冲突的旧参数不再作为开发依据。
+
+### 响应式尺寸架构：从通知中心到规则计算与分发
+
+**原实现**：`Widget::resizeEvent` → 主窗口 100ms 防抖 → `SizeManager::sizeAdjustmentCompleted` → 各组件读取 `window()->width()/height()` 并自行判断断点。`SizeManager` 只是通知中心，侧栏、头像、标题与波浪各维护一套计算逻辑。
+
+**问题**：固定双侧栏在窄屏挤压正文；部分组件再次除以 DPR，另一些直接使用 Qt 逻辑尺寸，导致同一窗口采用不同档位；头像重复推算父布局宽度；固定内边距也在每次尺寸通知时重复设置。
+
+**当前实现**：
+
+1. `Widget` 在 `resizeEvent` 中把逻辑尺寸传给 `SizeManager::setViewportSize()`，不直接向外发射管理器信号。
+2. `SizeManager` 保存视口尺寸，调用纯计算函数 `layoutForViewport()` 生成 `ResponsiveLayout::Metrics`；尺寸确实变化时发出 `layoutMetricsChanged(metrics)`。
+3. `BasicFramework` 是页面级订阅者：应用标题、副标题、Banner 和波浪尺寸，将参数传给 `ContentWidget::applyLayout()`。
+4. 页面设置布局方向、侧栏显隐、固定宽度和间距；Qt 布局系统负责实际几何分配，不由管理器逐一操作 QWidget。
+5. 头像、轮播、波浪通过自身 `resizeEvent` 处理局部缓存，完全移除子控件对全局窗口尺寸及旧尺寸通知的依赖。
+
+### 公共参数与控件私有参数的边界
+
+| 参数类别 | 当前归属 | 例子 |
+|:---|:---|:---|
+| 随视口变化的页面规则 | `ResponsiveLayout.h`，由 SizeManager 计算 | 栏数、堆叠方式、页面边距、Banner 高度及标题字号 |
+| 共享且固定的视觉参数 | `UiMetrics.h` | 页框上限、侧栏宽度、基础间距、卡片内边距和圆角 |
+| 控件自身排版 | 对应控件 | 资料卡姓名/简介字号、头像保持正方形 |
+| 根据实际空间变化的绘制数据 | 控件 `resizeEvent` | 图片缩放缓存、波浪路径缓存 |
+
+- 布局分配立即生效；100ms 防抖下沉到轮播和波浪的缓存重建，避免全页面响应被统一延迟。
+- `ProfileCard::updateColors()` 只处理颜色；固定 padding/spacing 在构造时设置一次。
+- 波浪启停由页面明确调用 `setAnimationEnabled()`，隐藏时停止动画并清理缓存；缓存重建不再反过来修改页面分配的高度，避免历史异步 LayoutRequest 与动画启停相互干扰。
+
+### 新旧参考规则对比
+
+| 项目 | 旧 Mizuki 阶段 | 当前 Shirone 基准及 Qt 调整 |
+|:---|:---|:---|
+| 主侧栏进入横向布局 | 768px | 1024px（lg） |
+| 双侧栏 | 1280px | 1280px（xl） |
+| 窄屏主侧栏 | 旧 Qt 隐藏 | 放到正文下方，改为纵向排列 |
+| dual 页框上限 | 90rem / 1440px | 96rem / 1536px |
+| 侧栏列宽 | 历史有238px及线性拟合 | 17.5rem / 280px，无旧版整体缩放拟合 |
+| 公共间距、圆角 | 旧阶段手机随rem缩小 | Shirone token 固定16px |
+| 波浪 | 旧 Qt 仅桌面显示 | 新基准全尺寸显示；<768px 为 clamp(40px,8vh,72px)，其余 clamp(72px,15vh,152px) |
+
+- 参数来源：Shirone 的 `responsive-utils.ts`、`Layout.astro`、`BannerStage.astro`、`BannerWaves.astro`、`variables.styl`。
+- 768px 仍用于根字号和部分 Banner 规则；480px 用于 Banner 高度细分，不再将它们误当成主侧栏断点。
+- 原版 HCT 色彩体系、新波形/动画细节、字体及素材迁移、Banner 与正文重叠、完整侧栏及卡片内部排版尚未完成。本次是基准切换及现有页面骨架参数调整，不等同于完整视觉复刻。
+
+### 验证与后续边界
+
+- MSVC + Qt 6.12 Release 编译链接通过，差异空白检查通过。
+- 源码检索确认旧 `sizeAdjustmentCompleted` 及各组件的 `window()->` 尺寸查询已移除。
+- Shirone 环境补齐：目录内 Node 26.13.0（官方 SHA-256 校验）、pnpm 11.28.2，按锁文件安装依赖；运行时、包存储、临时目录及缓存均收口到自身 `.local/`，默认语言设为简体中文。
+- `local-pnpm.ps1` 统一环境变量与启动入口，禁用遥测和外部内容同步。源码检查 320 个文件、0 错误、1 条上游弃用提示；生产构建 47 页、Pagefind 索引及字体检查通过；本地预览 HTTP 200，页面语言为 `zh-CN`。
+- 未完成 Qt 多窗口尺寸、不同缩放比例下的运行时视觉验收；参考站点环境可用不代表 Qt 已完成视觉复刻。
+
+## 2026-12-02 切换 Shirone 参考基准
+
+- 当前参考仓库改为 LyraVoid/Shirone，提交 97d62800d44c45b2e6fe534f55ba7fe5537de80b；下文旧 Mizuki 参数核对仅保留为历史记录。
+- 根据 responsive-utils.ts，对齐 1024px 主侧栏、1280px 双侧栏；小屏主侧栏移到正文后，dual 页框上限96rem（1536px）。
+- 根据 Layout.astro、BannerStage.astro、BannerWaves.astro 更新 Banner 字号、高度和全尺寸波浪显隐规则。此前仅桌面显示波浪的规则由新基准替代。
+- README 更新当前参考链接、演示和文档；旧资源来源记录保留，避免误标来源。
+- 已通过 Qt 桌面构建。Shirone 仅完成源码克隆和核对，尚未安装其运行依赖；新的 HCT 色彩体系、波形细节、字体和素材尚待迁移，不能视为完整视觉对齐。
+
+## 2026-12-02 响应式参数复核
+
+对照参考 Mizuki `dbdd3eb` 的 siteConfig、banner.css、MainGridLayout 和 Profile.astro：
+
+- 2026-06-23～24 的 238px 侧栏与阶梯边距是旧版页面缩放拟合值。当前参考配置 pageScaling.enable=false，保持 17.5rem（280px）侧栏、90rem（1440px）页面上限。
+- 手机 rem=14，页面 px-2=7px，gap-4=14px，圆角 1rem=14px；平板及桌面 rem=16，页面边距、间距和圆角均为16px。
+- Banner 的 480px 字号细分属于首页展示规则，不增加页面布局档位。标题约45/53/64/96px，副标题14/16/24/30px。
+- Banner 高度按 <480、480～767、768～1279、>=1280 分别使用 max(70vh,450px)、max(75vh,500px)、max(70vh,500px)、65vh；桌面波浪 clamp(80px,15vh,150px)，窄屏继续隐藏。
+- 资料卡内部姓名20px、简介16px，保留为组件私有排版参数；固定内边距使用公共 UiMetrics。
+- 历史动画停死问题通过控件 resizeEvent 自己安排缓存重建处理；页面只分配尺寸，不直接操纵动画定时器。
+- 当前尚未复刻原版 Banner 与正文重叠、抽屉以及全部卡片内部排版；本次为源码参数核对，非逐像素视觉验收。
+
 ## 2026-07-07~2026-07-08
 
 ### 社交按钮图标集成（Icon 系统 + magic_enum 反射）
