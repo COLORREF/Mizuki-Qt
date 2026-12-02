@@ -6,6 +6,8 @@
 #define MIZUKI_QT_AVATARBUTTON_H
 
 #include <QPushButton>
+#include <QTimer>
+#include "ImageProcessing/ImageRenderCache.h"
 
 /**
  * 头像按钮 — 圆角图片 + 可点击跳转
@@ -34,10 +36,10 @@ private slots:
     void recalcSizeAndPixmap();
 
 private:
-    QPixmap _sourcePixmap;   // 原始图片，始终保留用于重新采样
-    QPixmap _scaledPixmap;
-    QSize _cachePixelSize;
-    qreal _cacheDpr = 0;
+    ImageRenderCache _image;
+    QTimer _resizeTimer;
+    void rebuildCache();
+    bool event(QEvent *event) override;
 };
 
 #endif //MIZUKI_QT_AVATARBUTTON_H

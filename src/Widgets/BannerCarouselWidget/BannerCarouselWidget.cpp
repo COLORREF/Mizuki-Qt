@@ -5,6 +5,7 @@
 #include "BannerCarouselWidget.h"
 
 #include <QPainter>
+#include <QEvent>
 #include <QVariantAnimation>
 
 
@@ -22,7 +23,7 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
 {
     _resizeTimer.setSingleShot(true);
     _resizeTimer.setInterval(100);
-    connect(&_resizeTimer, &QTimer::timeout, this, &BannerCarouselWidget::restartCurrentAnimation);
+    connect(&_resizeTimer, &QTimer::timeout, this, &BannerCarouselWidget::rebuildCaches);
 
 
     // 两张图各自的放大动画
@@ -51,8 +52,8 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) :
 void BannerCarouselWidget::setPixmap(const QPixmap &pixmap)
 {
     // 首次填入当前槽位，后续填入备用槽位（覆盖旧图）
-    const int slot = _pixmaps[_current].isNull() ? _current : (1 - _current);
-    _pixmaps[slot] = pixmap;
+    const int slot = !_images[_current].hasSource() ? _current : (1 - _current);
+    _images[slot].setSource(pixmap.toImage());
 
     // 首张图到达且动画尚未启动 → 正式开播
     if (slot == static_cast<int>(_current) && _zoomAni[_current]->state() != QAbstractAnimation::Running)
@@ -65,47 +66,42 @@ void BannerCarouselWidget::paintEvent(QPaintEvent *event)
 
     QPainter painter(this);
 
-    // 淡出期间两张图重叠，关闭抗锯齿和平滑变换以提升性能（视觉几乎无差异）
-    if (_fadeOutIdx < 0)
-        painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-    painter.setClipPath(_painterPath);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.setClipRect(rect());
 
     // 先画新图（底层），再画正在淡出的旧图（上层）
     for (const int idx: {static_cast<int>(_current), _fadeOutIdx})
     {
-        if (idx < 0 || _scaledMax[idx].isNull())
+        if (idx < 0 || _images[idx].pixmap().isNull())
             continue;
 
         const qreal drawOpacity = (idx == _fadeOutIdx) ? _opacity : 1.0;
         if (drawOpacity <= 0.0)
             continue;
 
-        const QSizeF effectiveSz = QSizeF(_scaledMax[idx].size()) * _currentScale[idx];
+        const QSizeF effectiveSz = QSizeF(size()) * (kZoomEnd * _currentScale[idx]);
+        const QRectF target(QPointF((width() - effectiveSz.width()) / 2.0,
+                                    (height() - effectiveSz.height()) / 2.0), effectiveSz);
         painter.save();
         painter.setOpacity(drawOpacity);
-        painter.translate((width() - effectiveSz.width()) / 2.0, (height() - effectiveSz.height()) / 2.0);
-        painter.scale(_currentScale[idx], _currentScale[idx]);
-        painter.drawPixmap(0, 0, _scaledMax[idx]);
+        const auto &pixmap = _images[idx].pixmap();
+        painter.drawPixmap(target, pixmap, QRectF(pixmap.rect()));
         painter.restore();
     }
 }
 
 void BannerCarouselWidget::onZoom0Changed(const QVariant &value)
 {
-    if (_scaledMax[0].isNull())
+    if (_images[0].pixmap().isNull())
         return;
-    _painterPath.clear();
-    _painterPath.addRoundedRect(rect(), 0, 0);
     _currentScale[0] = value.toReal() / kZoomEnd;
     update();
 }
 
 void BannerCarouselWidget::onZoom1Changed(const QVariant &value)
 {
-    if (_scaledMax[1].isNull())
+    if (_images[1].pixmap().isNull())
         return;
-    _painterPath.clear();
-    _painterPath.addRoundedRect(rect(), 0, 0);
     _currentScale[1] = value.toReal() / kZoomEnd;
     update();
 }
@@ -134,13 +130,9 @@ void BannerCarouselWidget::restartCurrentAnimation()
 
 
 
-    if (_pixmaps[_current].isNull())
+    if (!_images[_current].hasSource())
         return;
-    _scaledMax[_current] = _pixmaps[_current].scaled(
-        size() * kZoomEnd,
-        Qt::AspectRatioMode::KeepAspectRatioByExpanding,
-        Qt::TransformationMode::SmoothTransformation
-    );
+    _images[_current].rebuild(size() * kZoomEnd, devicePixelRatioF());
     _zoomAni[_current]->start();
     _fadeInOutTimer.start();
 }
@@ -148,13 +140,9 @@ void BannerCarouselWidget::restartCurrentAnimation()
 // 图片切换专用：不停旧动画，仅重建当前槽位缓存 + 启动 zoom + emit nextImageNeeded
 void BannerCarouselWidget::restartZoomForCurrent()
 {
-    if (_pixmaps[_current].isNull())
+    if (!_images[_current].hasSource())
         return;
-    _scaledMax[_current] = _pixmaps[_current].scaled(
-        size() * kZoomEnd,
-        Qt::AspectRatioMode::KeepAspectRatioByExpanding,
-        Qt::TransformationMode::SmoothTransformation
-    );
+    _images[_current].rebuild(size() * kZoomEnd, devicePixelRatioF());
     _zoomAni[_current]->start();
     _fadeInOutTimer.start();
     emit nextImageNeeded();
@@ -170,7 +158,7 @@ void BannerCarouselWidget::startZoomAnimation()
 void BannerCarouselWidget::onFadeOutStart()
 {
     // 备用槽位无图则停在当前图，仅重启放大动画
-    if (_pixmaps[1 - _current].isNull())
+    if (!_images[1 - _current].hasSource())
     {
         startZoomAnimation();
         return;
@@ -185,4 +173,17 @@ void BannerCarouselWidget::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     _resizeTimer.start();
+}
+
+void BannerCarouselWidget::rebuildCaches()
+{
+    for (auto &image : _images)
+        image.rebuild(size() * kZoomEnd, devicePixelRatioF());
+    update();
+}
+bool BannerCarouselWidget::event(QEvent *event)
+{
+    const bool handled = QWidget::event(event);
+    if (event->type() == QEvent::DevicePixelRatioChange) _resizeTimer.start();
+    return handled;
 }

@@ -4,9 +4,9 @@
 
 #ifndef GITHUBPAGE_BANNERCAROUSELWIDGET_H
 #define GITHUBPAGE_BANNERCAROUSELWIDGET_H
-#include <QPainterPath>
 #include <QTimer>
 #include <QWidget>
+#include "ImageProcessing/ImageRenderCache.h"
 
 class QVariantAnimation;
 
@@ -25,15 +25,15 @@ signals:
     void nextImageNeeded();
 
 protected:
+    bool event(QEvent *event) override;
+    void rebuildCaches();
     void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    QPixmap _pixmaps[2]; // 两张图的原图（由外部 setPixmap 填入，自动选槽位）
-    QPixmap _scaledMax[2]; // 预缩放缓存
+    ImageRenderCache _images[2]; // Current and next image slots.
     qreal _currentScale[2] = {1.0, 1.0}; // 缩放系数
     qreal _opacity = 1.0; // 透明度
-    QPainterPath _painterPath;
     QVariantAnimation *_zoomAni[2]; // 放大动画
     QVariantAnimation *_opacityAni; // 透明度动画
     QTimer _fadeInOutTimer; // 淡出触发计时器
@@ -52,7 +52,7 @@ private slots:
 
     void onOpacityFinished();
 
-    void restartCurrentAnimation(); // resize 专用：全停全重建 + setFixedHeight
+    void restartCurrentAnimation(); // resize 专用：重启当前动画
 
     void restartZoomForCurrent(); // 图片切换专用：不停旧动画，仅重建当前槽位缓存 + 启动 zoom + emit nextImageNeeded
 

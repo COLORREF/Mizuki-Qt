@@ -1,3 +1,13 @@
+## 2026-12-02 保留历史 OpenCV.js 实现
+
+- 按要求恢复 FImage 中的 OpenCV.js 声明与桥接实现，继续以 #if 0 禁用；新增缩放与缓存重构保留。
+
+## 2026-12-02 图片缩放与缓存职责重构
+
+- 提取 ImageScaler 的 Cover/Contain、裁切位置和 DPR 预缩放算法；ImageRenderCache 管理单个原图与输出缓存。
+- 头像和 Banner 共用缓存，paintEvent 不再生成缩略图；尺寸变化100ms防抖，DPR变化重建，Banner 按动画最大倍率预留物理像素，窗口缩放不重启动画。
+- 保留 FImage 滤镜接口，清除禁用 OpenCV.js 桥接。缩放尺寸、裁切、缓存复用与失效检查通过。
+
 ## 2026-12-02 头像缩小采样修正
 
 - 直接用 QPainter 将大图缩至头像区域仍产生细线混叠；改为 QImage SmoothTransformation 预缩放到目标物理像素，再绘制缓存。

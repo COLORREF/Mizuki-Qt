@@ -16,6 +16,9 @@ constexpr qreal kCornerRadius = 12.0; // 圆角半径，对齐 Shirone shape-cor
 AvatarButton::AvatarButton(QWidget *parent) :
     QPushButton(parent)
 {
+    _resizeTimer.setSingleShot(true);
+    _resizeTimer.setInterval(100);
+    connect(&_resizeTimer, &QTimer::timeout, this, &AvatarButton::rebuildCache);
     setFlat(true);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -23,9 +26,9 @@ AvatarButton::AvatarButton(QWidget *parent) :
 
 void AvatarButton::setAvatarPixmap(const QPixmap &pixmap)
 {
-    _sourcePixmap = pixmap;
-    _scaledPixmap = QPixmap();
+    _image.setSource(pixmap.toImage());
     recalcSizeAndPixmap();
+    rebuildCache();
 }
 
 void AvatarButton::recalcSizeAndPixmap()
@@ -33,6 +36,7 @@ void AvatarButton::recalcSizeAndPixmap()
     const int wh = qMax(1, width());
     setFixedHeight(wh);
 
+    _resizeTimer.start();
     update();
 }
 
@@ -49,31 +53,25 @@ void AvatarButton::paintEvent(QPaintEvent *event)
     clipPath.addRoundedRect(rect(), kCornerRadius, kCornerRadius);
     painter.setClipPath(clipPath);
 
-    if (_sourcePixmap.isNull())
-        return;
-
-    // QPainter smooth transforms alone undersample large reductions. Pre-filter
-    // the original image to physical output pixels, not logical widget pixels.
-    const qreal dpr = devicePixelRatioF();
-    const QSize pixelSize(qMax(1, qRound(width() * dpr)),
-                          qMax(1, qRound(height() * dpr)));
-    if (_scaledPixmap.isNull() || _cachePixelSize != pixelSize || _cacheDpr != dpr) {
-        const QImage original = _sourcePixmap.toImage();
-        const int side = qMin(original.width(), original.height());
-        const QImage cropped = original.copy((original.width() - side) / 2,
-                                             (original.height() - side) / 2, side, side);
-        _scaledPixmap = QPixmap::fromImage(cropped.scaled(
-            pixelSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
-        _scaledPixmap.setDevicePixelRatio(dpr);
-        _cachePixelSize = pixelSize;
-        _cacheDpr = dpr;
-    }
-    // Explicit logical target handles fractional DPR rounding at the edges.
-    painter.drawPixmap(QRectF(rect()), _scaledPixmap, QRectF(_scaledPixmap.rect()));
+    const auto &pixmap = _image.pixmap();
+    if (!pixmap.isNull())
+        painter.drawPixmap(QRectF(rect()), pixmap, QRectF(pixmap.rect()));
 }
 
 void AvatarButton::resizeEvent(QResizeEvent *event)
 {
     QPushButton::resizeEvent(event);
     recalcSizeAndPixmap();
+}
+
+void AvatarButton::rebuildCache()
+{
+    _image.rebuild(size(), devicePixelRatioF());
+    update();
+}
+bool AvatarButton::event(QEvent *event)
+{
+    const bool handled = QPushButton::event(event);
+    if (event->type() == QEvent::DevicePixelRatioChange) _resizeTimer.start();
+    return handled;
 }
