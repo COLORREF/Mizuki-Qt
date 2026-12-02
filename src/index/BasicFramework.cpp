@@ -1,3 +1,4 @@
+#include "Core/Theme/ThemeModeController.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 //
@@ -35,14 +36,23 @@ BasicFramework::BasicFramework(QWidget *parent) :
     setWidgetResizable(true);
 
     connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this, &BasicFramework::applyLayout);
-    connect(_bannerCarousel, &BannerCarouselWidget::nextImageNeeded, &ResourceManager::manager(), &ResourceManager::loadHomeImage);
-    connect(&ResourceManager::manager(), &ResourceManager::homeImageReady, _bannerCarousel, &BannerCarouselWidget::setPixmap);
+    connect(&ResourceManager::manager(), &ResourceManager::bannerReady, _bannerCarousel, &BannerCarouselWidget::setImages);
+    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, [this] {
+        if (_bannerReady)
+            requestBanner();
+    });
     connect(&ResourceManager::manager(), &ResourceManager::allFontsLoaded, this, &BasicFramework::initMainUI);
     ResourceManager::manager().loadFonts();
 }
 
-void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics) const
+void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
+    if (_bannerMobile != metrics.stacked)
+    {
+        _bannerMobile = metrics.stacked;
+        if (_bannerReady)
+            requestBanner();
+    }
     _content->applyLayout(metrics);
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
     _wave->setFixedHeight(metrics.waveHeight);
@@ -105,10 +115,16 @@ void BasicFramework::initMainUI()
     shadow->setColor(Palette::instance()[ColorRole::BannerShadow]);
     _bannerTitle->setGraphicsEffect(shadow);
 
-    #ifdef Q_OS_WIN
-        resize(1000, 562);
-    #endif
+#ifdef Q_OS_WIN
+    resize(1000, 562);
+#endif
 
     applyLayout(SizeManager::manager()->metrics());
-    emit _bannerCarousel->nextImageNeeded();
+    _bannerReady = true;
+    requestBanner();
+}
+
+void BasicFramework::requestBanner()
+{
+    ResourceManager::manager().loadBanner(_bannerMobile, ThemeModeController::controller().isAppDark());
 }

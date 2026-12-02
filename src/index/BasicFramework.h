@@ -35,8 +35,11 @@ private:
     ContentWidget *_content;
     WaveWidget *_wave;
 
-private slots:
-    void applyLayout(const ResponsiveLayout::Metrics &metrics) const;
+private:
+    bool _bannerReady = false;
+    bool _bannerMobile = false;
+    void requestBanner();
+    void applyLayout(const ResponsiveLayout::Metrics &metrics);
 
     void initMainUI();
 };

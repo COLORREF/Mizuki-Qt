@@ -30,22 +30,6 @@ namespace ResourcePath
             QStringLiteral("font/Shirone/Outfit-700.ttf"),
         };
 
-        // 图片子目录名
-        inline constexpr auto CategoryHomepage = "Homepage";
-        inline constexpr auto CategoryProfile = "Profile";
-
-        // API 端点
-        inline QString apiMaxImageId(const QString &category)
-        {
-            return QStringLiteral("api/images/max_id/%1/").arg(category);
-        }
-
-        // 静态图片 URL
-        inline QString imageUrl(const QString &category, int id, const QString &ext = "webp")
-        {
-            return QStringLiteral("Images/%1/%2.%3").arg(category).arg(id).arg(ext);
-        }
-
         inline QString avatarUrl()
         {
             return QStringLiteral("Images/Profile/avatar.webp");

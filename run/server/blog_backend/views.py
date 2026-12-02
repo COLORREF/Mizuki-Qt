@@ -1,7 +1,6 @@
 """
 API 视图
 """
-import re
 from pathlib import Path
 from django.http import HttpResponse, Http404
 
@@ -24,32 +23,15 @@ def well_known(request, path=None):
     return HttpResponse(status=204)
 
 
-def category_max_id(request, category: str):
-    """查询指定分类下最大图片编号
-
-    请求路径：/api/images/max_id/Homepage/
-    返回：纯数字（如 "4"），Content-Type: text/plain
-
-    支持扩展：Images/ 下新增任意分类目录（如 Avatar / Gallery）即可自动支持。
-    """
-    # 安全检查：category 只能是合法目录名，防止路径穿越
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", category):
-        return HttpResponse("Invalid category name", status=400)
-
-    images_dir = WASM_ROOT / "Images" / category
-    if not images_dir.is_dir():
-        return HttpResponse("0", content_type="text/plain")
-
-    max_id = 0
-    for f in images_dir.iterdir():
-        if not f.is_file():
-            continue
-        stem = f.stem  # 不带后缀的文件名
-        try:
-            num = int(stem)
-            if num > max_id:
-                max_id = num
-        except ValueError:
-            continue  # 跳过非数字命名的文件
-
-    return HttpResponse(str(max_id), content_type="text/plain")
+def banner_images(request):
+    """只提供内容顺序与资源地址，播放行为由客户端决定。"""
+    import json
+    from django.http import JsonResponse
+    viewport = request.GET.get("viewport", "desktop")
+    theme = request.GET.get("theme", "light")
+    if viewport not in ("desktop", "mobile") or theme not in ("light", "dark"):
+        return JsonResponse({"error": "Invalid viewport or theme"}, status=400)
+    config = json.loads(Path(__file__).with_name("banner_images.json").read_text(encoding="utf-8"))
+    response = JsonResponse({"images": [{"url": url} for url in config[viewport][theme]]})
+    response["Cache-Control"] = "no-store"
+    return response
