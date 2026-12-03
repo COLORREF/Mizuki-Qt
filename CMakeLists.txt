@@ -20,9 +20,6 @@ find_package(Qt6 REQUIRED COMPONENTS                                    # 查找
 
 # ── 源文件列表 ──────────────────────────────────────
 file(GLOB_RECURSE PROJECT_SOURCES CONFIGURE_DEPENDS
-        "${PROJECT_SOURCE_DIR}/main.cpp"
-        "${PROJECT_SOURCE_DIR}/widget.h"
-        "${PROJECT_SOURCE_DIR}/widget.cpp"
         "${PROJECT_SOURCE_DIR}/src/*.h"
         "${PROJECT_SOURCE_DIR}/src/*.cpp"
         "${PROJECT_SOURCE_DIR}/src/*.qrc"

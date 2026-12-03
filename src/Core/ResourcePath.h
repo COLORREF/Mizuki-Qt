@@ -41,15 +41,6 @@ namespace ResourcePath
     // ─────────────────────────────────────────────
     namespace Local
     {
-        // 主页兜底图片（1.webp / 2.webp 交替）
-        inline QString fallbackHomeImage(int idx)
-        {
-            return QStringLiteral(":/image/%1.webp").arg(idx);
-        }
-
-        // 头像兜底图片
-        inline constexpr auto FallbackAvatar = ":/image/Shirone/avatar.webp";
-
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";
     }

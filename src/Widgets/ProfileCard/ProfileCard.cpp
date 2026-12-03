@@ -73,7 +73,7 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _cardLayout->addWidget(_bio);
     _cardLayout->addSpacing(12);
 
-    // 异步加载头像（后端请求 → 失败回退本地 qrc 资源）
+    // 异步加载后端头像
     connect(&ResourceManager::manager(), &ResourceManager::avatarReady, _avatar, &AvatarButton::setAvatarPixmap);
     ResourceManager::manager().loadAvatar();
 

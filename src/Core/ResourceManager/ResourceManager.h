@@ -4,8 +4,11 @@
 #include <QObject>
 #include <QPixmap>
 #include <QList>
+#include <QPointer>
+#include <QUrl>
 
 class QNetworkAccessManager;
+class QNetworkReply;
 
 // ============================================================
 // 资源管理器 (全局单例) — 负责从服务器异步下载各类资源
@@ -32,12 +35,14 @@ public:
 
 public slots:
     void loadBanner(bool mobile, bool dark);
-    void loadAvatar();    // 异步请求头像图片，失败时自动回退到本地资源
+    void loadNextBannerImage();
+    void loadAvatar();    // 异步请求头像图片，失败时保留当前显示
 
 signals:
     void allFontsLoaded(); // 所有字体加载就绪
-    void bannerReady(QList<QPixmap> images);
-    void avatarReady(QPixmap pixmap);    // 头像加载完成（成功或回退都会发射）
+    void bannerLoading();
+    void bannerImageReady(QPixmap image, bool first, bool hasMore);
+    void avatarReady(QPixmap pixmap);    // 头像加载完成（成功后发射）
 
 private:
     explicit ResourceManager(QObject *parent = nullptr);
@@ -45,6 +50,15 @@ private:
     void onAvatarReplyFinished(); // 头像请求回调
 
     QNetworkAccessManager *m_networkManager;
+    QNetworkReply *startBannerRequest(const QUrl &url, bool fresh = false);
+    void cancelBannerRequest();
+    void requestBannerList();
+
+    QPointer<QNetworkReply> m_bannerReply;
+    QList<QUrl> m_bannerUrls;
+    QUrl m_lastBannerUrl;
+    QUrl m_bannerListUrl;
+    int m_nextBannerIndex = 0;
     quint64 m_bannerGeneration = 0; // 用于忽略旧断点或主题的迟到响应。
 
 };

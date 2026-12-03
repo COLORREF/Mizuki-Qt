@@ -93,13 +93,18 @@ SystemThemeMonitor::SystemThemeMonitor(QObject *parent) :
 // ── 同步查询当前系统主题（读注册表） ──
 Theme SystemThemeMonitor::SystemTheme()
 {
-    HKEY reg;
-    ::RegOpenKeyEx(HKEY_CURRENT_USER, THEME_REGEDIT_PATH, 0,KEY_NOTIFY | KEY_READ, &reg);
-    // 获取深浅主题改变前注册表项值
-    DWORD dw_size = sizeof(DWORD);
-    DWORD theme;
-    ::RegQueryValueEx(reg, THEME_REGEDIT_KEY, nullptr, nullptr, reinterpret_cast<LPBYTE>(&theme), &dw_size);
-    RegCloseKey(reg);
+    HKEY reg = nullptr;
+    if (::RegOpenKeyEx(HKEY_CURRENT_USER, THEME_REGEDIT_PATH, 0, KEY_READ, &reg) != ERROR_SUCCESS)
+        return Theme::Light;
+
+    DWORD size = sizeof(DWORD);
+    DWORD type = 0;
+    DWORD theme = 1; // 系统设置不可用时采用浅色
+    const auto result = ::RegQueryValueEx(reg, THEME_REGEDIT_KEY, nullptr, &type,
+                                          reinterpret_cast<LPBYTE>(&theme), &size);
+    ::RegCloseKey(reg);
+    if (result != ERROR_SUCCESS || type != REG_DWORD || size != sizeof(DWORD))
+        return Theme::Light;
     return theme ? Theme::Light : Theme::Dark;
 }
 
@@ -142,35 +147,36 @@ void SystemThemeMonitor::run()
     this->_hEvent_array[1] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); //accentColorChange
     this->_hEvent_array[2] = ::CreateEvent(nullptr, TRUE, FALSE, nullptr); //exit
 
-    // 获取深浅主题改变前注册表项值
-    DWORD dw_size = sizeof(DWORD);
-    DWORD last_theme;
-    DWORD current_theme;
-    ::RegQueryValueEx(this->_regs[0],
-                      THEME_REGEDIT_KEY,
-                      nullptr,
-                      nullptr,
-                      reinterpret_cast<LPBYTE>(&last_theme),
-                      &dw_size
-    );
-
-    // 获取系统配色改变前的注册表项值
-    const auto color_analysis = [](BYTE data[])-> QMap<SysAccentPalette, QColor> {
-        QMap<SysAccentPalette, QColor> colors;
-        for (int i = 0; i < 7; ++i) // 解析前 7 个颜色（每 4 字节一个颜色，RGBA 顺序） int alpha = data[i * 4 + 3]
-            colors[static_cast<SysAccentPalette>(i)] = {data[i * 4 + 0], data[i * 4 + 1], data[i * 4 + 2], 255};
-        return colors;
+    // 读取失败时保留已有状态，仅使用类型、长度均有效的注册表数据。
+    const auto readTheme = [this](DWORD &theme) {
+        DWORD value = 1;
+        DWORD size = sizeof(value);
+        DWORD type = 0;
+        const auto result = ::RegQueryValueEx(_regs[0], THEME_REGEDIT_KEY, nullptr, &type,
+                                              reinterpret_cast<LPBYTE>(&value), &size);
+        if (result != ERROR_SUCCESS || type != REG_DWORD || size != sizeof(value))
+            return false;
+        theme = value;
+        return true;
     };
-    BYTE accent_colors_data[32];
-    DWORD colors_size = sizeof(accent_colors_data);
-    QMap<SysAccentPalette, QColor> last_accent_colors = color_analysis(accent_colors_data);
-    RegQueryValueEx(this->_regs[1],
-                    ACCENT_PALETTE_KEY,
-                    nullptr,
-                    nullptr,
-                    accent_colors_data,
-                    &colors_size
-    );
+    const auto readAccentColors = [this](QMap<SysAccentPalette, QColor> &colors) {
+        BYTE data[32] = {};
+        DWORD size = sizeof(data);
+        DWORD type = 0;
+        const auto result = ::RegQueryValueEx(_regs[1], ACCENT_PALETTE_KEY, nullptr, &type,
+                                              data, &size);
+        if (result != ERROR_SUCCESS || type != REG_BINARY || size < 7 * 4)
+            return false;
+        // 前七项分别占四字节，只在读取成功后解析 RGB。
+        for (int i = 0; i < 7; ++i)
+            colors[static_cast<SysAccentPalette>(i)] = QColor(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+        return true;
+    };
+
+    DWORD last_theme = 1;
+    readTheme(last_theme);
+    QMap<SysAccentPalette, QColor> last_accent_colors;
+    readAccentColors(last_accent_colors);
 
     while (true)
     {
@@ -184,15 +190,8 @@ void SystemThemeMonitor::run()
         // 深浅主题变化
         if (dwWait == WAIT_OBJECT_0)
         {
-            // 获取当前值
-            ::RegQueryValueEx(this->_regs[0],
-                              THEME_REGEDIT_KEY,
-                              nullptr,
-                              nullptr,
-                              reinterpret_cast<LPBYTE>(&current_theme),
-                              &dw_size
-            );
-            if (last_theme != current_theme)
+            DWORD current_theme = last_theme;
+            if (readTheme(current_theme) && last_theme != current_theme)
             {
                 if (current_theme)
                     emit this->systemThemeChanged(Theme::Light);
@@ -207,15 +206,8 @@ void SystemThemeMonitor::run()
         // 主题配色变化
         if (dwWait == WAIT_OBJECT_0 + 1)
         {
-            RegQueryValueEx(this->_regs[1],
-                            ACCENT_PALETTE_KEY,
-                            nullptr,
-                            nullptr,
-                            accent_colors_data,
-                            &colors_size
-            );
-            QMap<SysAccentPalette, QColor> current_accent_colors = color_analysis(accent_colors_data);
-            if (last_accent_colors != current_accent_colors)
+            QMap<SysAccentPalette, QColor> current_accent_colors;
+            if (readAccentColors(current_accent_colors) && last_accent_colors != current_accent_colors)
             {
                 emit systemAccentColorsChanged(current_accent_colors);
                 last_accent_colors = current_accent_colors;

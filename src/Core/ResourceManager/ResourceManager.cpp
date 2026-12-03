@@ -56,56 +56,101 @@ void ResourceManager::loadFonts()
     }
 }
 
-// 场景变化后忽略旧批次响应，避免迟到的图片覆盖当前主题或断点。
+// 请求截止时间由轮播组件的切换周期决定。
+QNetworkReply *ResourceManager::startBannerRequest(const QUrl &url, bool fresh)
+{
+    QNetworkRequest request(url);
+    if (fresh)
+        request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    auto *reply = m_networkManager->get(request);
+    m_bannerReply = reply;
+    return reply;
+}
+
+void ResourceManager::cancelBannerRequest()
+{
+    ++m_bannerGeneration;
+    if (m_bannerReply)
+        m_bannerReply->abort();
+    m_bannerReply = nullptr;
+}
+
 void ResourceManager::loadBanner(bool mobile, bool dark)
 {
-    const auto generation = ++m_bannerGeneration;
-    QUrl url(ResourcePath::serverBase() + "api/home/banner");
+    cancelBannerRequest();
+    m_bannerUrls.clear();
+    m_lastBannerUrl.clear();
+    m_nextBannerIndex = 0;
+    m_bannerListUrl = QUrl(ResourcePath::serverBase() + "api/home/banner");
     QUrlQuery query;
     query.addQueryItem("viewport", mobile ? "mobile" : "desktop");
     query.addQueryItem("theme", dark ? "dark" : "light");
-    url.setQuery(query);
-    QNetworkRequest request(url);
-    request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
-    auto *reply = m_networkManager->get(request);
+    m_bannerListUrl.setQuery(query);
+    emit bannerLoading();
+    loadNextBannerImage();
+}
+
+void ResourceManager::requestBannerList()
+{
+    const auto generation = m_bannerGeneration;
+    auto *reply = startBannerRequest(m_bannerListUrl, true);
     connect(reply, &QNetworkReply::finished, this, [this, reply, generation] {
         reply->deleteLater();
         if (generation != m_bannerGeneration)
             return;
+        m_bannerReply = nullptr;
+        if (reply->error() != QNetworkReply::NoError)
+            return; // 清单失败后，由下一次切换周期重试。
         const auto entries = QJsonDocument::fromJson(reply->readAll()).object()["images"].toArray();
-        if (reply->error() != QNetworkReply::NoError || entries.isEmpty())
+        for (const auto &entry : entries)
         {
-            emit bannerReady({QPixmap(ResourcePath::Local::fallbackHomeImage(1))});
-            return;
+            const QString path = entry.toObject()["url"].toString();
+            if (!path.isEmpty())
+                m_bannerUrls.append(reply->url().resolved(QUrl(path)));
         }
-        auto images = std::make_shared<QList<QPixmap> >(entries.size());
-        auto remaining = std::make_shared<int>(entries.size());
-        for (int i = 0; i < entries.size(); ++i)
-        {
-            const QUrl imageUrl = reply->url().resolved(QUrl(entries[i].toObject()["url"].toString()));
-            auto *imageReply = m_networkManager->get(QNetworkRequest(imageUrl));
-            connect(imageReply, &QNetworkReply::finished, this,
-                    [this, imageReply, generation, images, remaining, i] {
-                        imageReply->deleteLater();
-                        if (generation != m_bannerGeneration)
-                            return;
-                        if (imageReply->error() == QNetworkReply::NoError)
-                            (*images)[i].loadFromData(imageReply->readAll());
-                if ((*images)[i].isNull())
-                    qWarning() << "轮播图片下载或解码失败:" << imageReply->url() << imageReply->errorString();
-                        if (--*remaining != 0)
-                            return;
-                        images->removeIf([](const QPixmap &image) { return image.isNull(); });
-                        if (images->isEmpty())
-                            images->append(QPixmap(ResourcePath::Local::fallbackHomeImage(1)));
-                        qDebug() << "轮播图片加载完成，数量:" << images->size();
-                emit bannerReady(*images);
-                    });
-        }
+        if (!m_bannerUrls.isEmpty())
+            loadNextBannerImage();
     });
 }
 
-// ── 头像加载：从后端请求 → 失败回退本地资源 ──
+void ResourceManager::loadNextBannerImage()
+{
+    cancelBannerRequest();
+    if (m_bannerUrls.isEmpty())
+    {
+        requestBannerList();
+        return;
+    }
+    if (m_bannerUrls.size() == 1 && m_bannerUrls.first() == m_lastBannerUrl)
+        return;
+
+    // 请求发出时推进索引。失败地址仍在清单中，下轮照常尝试。
+    if (m_bannerUrls[m_nextBannerIndex] == m_lastBannerUrl)
+        m_nextBannerIndex = (m_nextBannerIndex + 1) % m_bannerUrls.size();
+    const QUrl url = m_bannerUrls[m_nextBannerIndex];
+    m_nextBannerIndex = (m_nextBannerIndex + 1) % m_bannerUrls.size();
+    const auto generation = m_bannerGeneration;
+    auto *reply = startBannerRequest(url);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, generation, url] {
+        reply->deleteLater();
+        if (generation != m_bannerGeneration)
+            return;
+        m_bannerReply = nullptr;
+        QPixmap image;
+        if (reply->error() == QNetworkReply::NoError)
+            image.loadFromData(reply->readAll());
+        if (image.isNull())
+        {
+            qWarning() << "Banner 图片下载或解码失败:" << url << reply->errorString();
+            return; // 保持当前画面，下一个周期继续请求后续图片。
+        }
+        const bool first = m_lastBannerUrl.isEmpty();
+        m_lastBannerUrl = url;
+        emit bannerImageReady(image, first, m_bannerUrls.size() > 1);
+    });
+}
+
+// ── 头像加载 ──
 void ResourceManager::loadAvatar()
 {
     const auto url = ResourcePath::serverBase() + ResourcePath::Server::avatarUrl();
@@ -121,12 +166,10 @@ void ResourceManager::onAvatarReplyFinished()
     if (reply->error() == QNetworkReply::NoError)
         pixmap.loadFromData(reply->readAll());
     else
-        qWarning() << "加载头像失败，使用本地回退:" << reply->errorString();
+        qWarning() << "加载头像失败:" << reply->errorString();
 
     reply->deleteLater();
 
-    if (pixmap.isNull())
-        pixmap = QPixmap(ResourcePath::Local::FallbackAvatar);
-
-    emit avatarReady(pixmap);
+    if (!pixmap.isNull())
+        emit avatarReady(pixmap);
 }

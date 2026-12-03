@@ -15,6 +15,7 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) : QWidget(parent)
     _resizeTimer.setSingleShot(true);
     _resizeTimer.setInterval(100);
     connect(&_resizeTimer, &QTimer::timeout, this, &BannerCarouselWidget::rebuildCaches);
+    _interval.setSingleShot(true);
     _interval.setInterval(IntervalMs);
     connect(&_interval, &QTimer::timeout, this, &BannerCarouselWidget::advance);
     _zoom.setDuration(IntervalMs);
@@ -27,59 +28,87 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) : QWidget(parent)
     connect(&_fade, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
     connect(&_fade, &QVariantAnimation::finished, this, [this] {
         _previous = -1;
+        emit nextImageNeeded();
         update();
     });
 }
 
-void BannerCarouselWidget::setImages(const QList<QPixmap> &images)
+void BannerCarouselWidget::beginLoading()
+{
+    stopPlayback();
+    _images[1 - _current] = {};
+    _nextReady = false;
+    _waitingForNext = true;
+    if (isVisible())
+        _interval.start();
+}
+
+void BannerCarouselWidget::stopPlayback()
 {
     _interval.stop();
     _fade.stop();
     _zoom.stop();
-    _images.clear();
-    for (const auto &image: images)
-    {
-        if (image.isNull())
-            continue;
-        ImageRenderCache cache;
-        cache.setSource(image.toImage());
-        _images.append(cache);
-    }
-    _current = 0;
     _previous = -1;
+    _hasMore = false;
+    _waitingForNext = false;
     rebuildCaches();
-    updatePlayback();
+}
+
+void BannerCarouselWidget::setImage(const QPixmap &image, bool first, bool hasMore)
+{
+    _hasMore = hasMore;
+    if (first)
+    {
+        _images[_current].setSource(image.toImage());
+        _interval.stop();
+        _waitingForNext = false;
+        rebuildCaches();
+        updatePlayback();
+        if (_hasMore)
+            emit nextImageNeeded();
+        return;
+    }
+    _images[1 - _current].setSource(image.toImage());
+    _nextReady = true;
+    rebuildCaches();
+    if (_waitingForNext && isVisible())
+        advance();
 }
 
 void BannerCarouselWidget::updatePlayback()
 {
-    if (isVisible() && _images.size() > 1)
+    if (isVisible() && (_hasMore || _waitingForNext))
     {
         _interval.start();
-        _zoom.start();
-    }
-    else
-    {
-        _interval.stop();
-        _zoom.stop();
+        if (!_waitingForNext)
+            _zoom.start();
     }
 }
 
 void BannerCarouselWidget::advance()
 {
-    if (_images.size() < 2)
+    if (!_nextReady)
+    {
+        _waitingForNext = true;
+        _zoom.stop();
+        _interval.start();
+        emit nextImageNeeded();
         return;
+    }
+    _waitingForNext = false;
+    _nextReady = false;
     _previousScale = _zoom.currentValue().toReal();
     _previous = _current;
-    _current = (_current + 1) % _images.size();
+    _current = 1 - _current;
     _zoom.start();
     _fade.start();
+    _interval.start();
 }
 
 void BannerCarouselWidget::rebuildCaches()
 {
     for (auto &image: _images)
-        image.rebuild(size() * (_images.size() > 1 ? ZoomEnd : 1.0), devicePixelRatioF());
+        image.rebuild(size() * (_hasMore ? ZoomEnd : 1.0), devicePixelRatioF());
     update();
 }
 
@@ -95,7 +124,7 @@ void BannerCarouselWidget::paintEvent(QPaintEvent *)
         if (image.isNull())
             continue;
         painter.setOpacity(index == _previous ? _fade.currentValue().toReal() : 1.0);
-        const qreal scale = _images.size() < 2
+        const qreal scale = !_hasMore
                                 ? 1.0
                                 : index == _previous
                                       ? _previousScale
@@ -127,7 +156,10 @@ void BannerCarouselWidget::hideEvent(QHideEvent *event)
     _interval.stop();
     _fade.stop();
     _zoom.stop();
+    const bool interruptedFade = _previous >= 0;
     _previous = -1;
+    if (interruptedFade && _hasMore)
+        emit nextImageNeeded();
 }
 
 void BannerCarouselWidget::showEvent(QShowEvent *event)

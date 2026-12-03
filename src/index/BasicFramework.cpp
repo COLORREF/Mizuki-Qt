@@ -36,7 +36,9 @@ BasicFramework::BasicFramework(QWidget *parent) :
     setWidgetResizable(true);
 
     connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this, &BasicFramework::applyLayout);
-    connect(&ResourceManager::manager(), &ResourceManager::bannerReady, _bannerCarousel, &BannerCarouselWidget::setImages);
+    connect(&ResourceManager::manager(), &ResourceManager::bannerLoading, _bannerCarousel, &BannerCarouselWidget::beginLoading);
+    connect(&ResourceManager::manager(), &ResourceManager::bannerImageReady, _bannerCarousel, &BannerCarouselWidget::setImage);
+    connect(_bannerCarousel, &BannerCarouselWidget::nextImageNeeded, &ResourceManager::manager(), &ResourceManager::loadNextBannerImage);
     connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, [this] {
         if (_bannerReady)
             requestBanner();

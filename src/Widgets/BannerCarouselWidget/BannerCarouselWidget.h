@@ -1,10 +1,11 @@
 #pragma once
 #include <QTimer>
+#include <array>
 #include <QWidget>
 #include <QVariantAnimation>
 #include "ImageProcessing/ImageRenderCache.h"
 
-// 客户端管理显示与动画，ResourceManager 提供有序的已解码图片
+// 两个槽位交替显示，淡出结束后才复用旧槽位预加载下一张。
 class BannerCarouselWidget : public QWidget
 {
     Q_OBJECT
@@ -12,7 +13,12 @@ class BannerCarouselWidget : public QWidget
 public:
     explicit BannerCarouselWidget(QWidget *parent = nullptr);
 
-    void setImages(const QList<QPixmap> &images);
+    void beginLoading();
+    void setImage(const QPixmap &image, bool first, bool hasMore);
+    void stopPlayback();
+
+signals:
+    void nextImageNeeded();
 
 protected:
     bool event(QEvent *event) override;
@@ -28,7 +34,10 @@ private:
 
     void updatePlayback();
 
-    QList<ImageRenderCache> _images;
+    std::array<ImageRenderCache, 2> _images;
+    bool _hasMore = false;
+    bool _nextReady = false;
+    bool _waitingForNext = false;
     int _current = 0;
     int _previous = -1;
     QTimer _resizeTimer;
