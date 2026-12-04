@@ -17,6 +17,7 @@
 #include "Core/SizeManager/UiMetrics.h"
 #include "Core/Theme/ThemeModeController.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
+#include "Widgets/SidebarCards/SidebarCards.h"
 
 ContentWidget::ContentWidget(QWidget *parent) :
     QWidget(parent),
@@ -91,7 +92,9 @@ ContentWidget::ContentWidget(QWidget *parent) :
         addPlaceholder(posts, QStringLiteral("文章卡片 %1").arg(i), 240);
     addPlaceholder(right, QStringLiteral("站点统计"), 160);
     addPlaceholder(right, QStringLiteral("日历"), 280);
-    addPlaceholder(right, QStringLiteral("分类"), 180);
+    // 静态展示数据，后续可由页面传入实际内容。
+    right->addWidget(new CategoriesCard({{"技术", 8}, {"生活", 5}, {"随笔", 3}, {"旅行", 2}}, _rightBar));
+    right->addWidget(new TagsCard({"Astro", "Shirone", "Markdown", "教程", "日常", "摄影", "设计", "开源"}, _rightBar));
     posts->addStretch();
     right->addStretch();
 

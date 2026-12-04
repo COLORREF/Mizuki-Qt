@@ -32,6 +32,12 @@ int MizukiCard::cornerRadius() const
     return _cornerRadius;
 }
 
+void MizukiCard::setBorderVisible(bool visible)
+{
+    _borderVisible = visible;
+    update();
+}
+
 // ── 绘制圆角背景 + 边框（颜色从 Palette 获取） ──
 void MizukiCard::paintEvent(QPaintEvent *event)
 {
@@ -46,6 +52,9 @@ void MizukiCard::paintEvent(QPaintEvent *event)
     QPainterPath bgPath;
     bgPath.addRoundedRect(r, _cornerRadius, _cornerRadius);
     painter.fillPath(bgPath, Palette::instance()[ColorRole::CardBg]);
+
+    if (!_borderVisible)
+        return;
 
     // 边框
     const QPen borderPen(Palette::instance()[ColorRole::LineDivider], 1.0);

@@ -27,12 +27,14 @@ public:
     /// 圆角半径（默认 16px）
     void setCornerRadius(int radius);
     int cornerRadius() const;
+    void setBorderVisible(bool visible);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
     int _cornerRadius = 16;
+    bool _borderVisible = true;
 };
 
 #endif // MIZUKI_QT_MIZUKICARD_H
