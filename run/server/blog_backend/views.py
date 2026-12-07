@@ -35,3 +35,9 @@ def banner_images(request):
     response = JsonResponse({"images": [{"url": url} for url in config[viewport][theme]]})
     response["Cache-Control"] = "no-store"
     return response
+
+
+def demo_post_cover(request):
+    """TODO: UI 原型专用，正式文章接口接入后移除此入口。"""
+    from django.http import FileResponse
+    return FileResponse((WASM_ROOT / "Images/Posts/guide-cover.jpeg").open("rb"), content_type="image/jpeg")

@@ -1,3 +1,4 @@
+#include "Core/UiFont.h"
 #include "Core/SizeManager/UiMetrics.h"
 //
 // Created by TX on 2026/6/23.
@@ -13,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QVBoxLayout>
+#include <QResizeEvent>
 
 #include "Core/Paltette/Palette.h"
 #include "Core/ResourceManager/ResourceManager.h"
@@ -28,14 +30,14 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _bio(new QLabel(this)),
     _accent(new QWidget(this))
 {
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     setAttribute(Qt::WA_TranslucentBackground, false);
     setAutoFillBackground(false);
 
     constexpr int padding = UiMetrics::CardPadding;
     _cardLayout->setContentsMargins(padding, padding, padding, padding);
     _cardLayout->setSpacing(0);
-    _cardLayout->addWidget(_avatar);
+    _cardLayout->addWidget(_avatar, 0, Qt::AlignHCenter);
     QFile profile(":/Profiles/Profile.json");
     if (profile.open(QIODevice::ReadOnly))
     {
@@ -47,11 +49,11 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _bio->setAlignment(Qt::AlignCenter);
     _bio->setWordWrap(true);
     // Shirone title-large (22/28), body-medium (14/21). Component-local typography.
-    QFont bioFont = _bio->font();
+    QFont bioFont = UiFont::make(14);
     bioFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
     bioFont.setPixelSize(14);
     _bio->setFont(bioFont);
-    QFont nameFont = _name->font();
+    QFont nameFont = UiFont::make(22, QFont::Bold);
     nameFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
     nameFont.setBold(true);
     nameFont.setPixelSize(22);
@@ -99,11 +101,7 @@ void ProfileCard::paintEvent(QPaintEvent *event)
     bgPath.addRoundedRect(r, kCornerRadius, kCornerRadius);
     painter.fillPath(bgPath, Palette::instance()[ColorRole::CardBg]);
 
-    // 边框
-    const QPen borderPen(Palette::instance()[ColorRole::LineDivider], 1.0);
-    painter.setPen(borderPen);
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRoundedRect(r, kCornerRadius, kCornerRadius);
+
 }
 
 void ProfileCard::updateColors()
@@ -119,4 +117,26 @@ void ProfileCard::updateColors()
         .arg(Palette::instance()[ColorRole::Primary].name()));
 
     update();
+}
+
+void ProfileCard::setCompact(bool compact)
+{
+    if (_compact == compact) return;
+    _compact = compact;
+    _cardLayout->setContentsMargins(UiMetrics::CardPadding, compact ? 16 : UiMetrics::CardPadding,
+                                    UiMetrics::CardPadding, UiMetrics::CardPadding);
+    updateAvatarSize();
+}
+
+void ProfileCard::updateAvatarSize()
+{
+    const int available = qMax(1, width() - 2 * UiMetrics::CardPadding);
+    _avatar->setFixedWidth(_compact ? qMin(176, available) : available);
+    updateGeometry();
+}
+
+void ProfileCard::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    updateAvatarSize();
 }

@@ -18,6 +18,7 @@ urlpatterns = [
     re_path(r"^\.well-known/", views.well_known),
 
     path("api/home/banner", views.banner_images),
+    path("api/demo/post-cover", views.demo_post_cover),
 
     # 兜底静态文件托管：未被以上路由匹配的路径均从 www/ 目录提供静态文件
     # 示例：GET /Images/Homepage/1.jpg  →  返回 www/Images/Homepage/1.jpg

@@ -18,11 +18,15 @@ class ProfileCard : public QWidget
 
 public:
     explicit ProfileCard(QWidget *parent);
+    void setCompact(bool compact);
 
 protected:
+    void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
 private:
+    void updateAvatarSize();
+    bool _compact = false;
     QVBoxLayout *_cardLayout;
     AvatarButton *_avatar;
     QLabel *_name;

@@ -14,7 +14,7 @@
  * 参考 Mizuki 博客 (Astro TypewriterText)，用 Qt/C++ 在 WASM 上重新实现：
  *   - 状态机：Type(打字) → Pause(暂停) → Delete(删除) → Type(下一条)
  *   - 单一 QTimer，根据状态切换 interval (typeMs / pauseMs / deleteMs)
- *   - setFixedWidth 锁定最长文本宽度，消除文本长度变化导致的布局抖动
+ *   - 按可用宽度预留最长文本高度，避免打字过程换行造成布局抖动
  *   - setTexts() 支持任意数量文本，单条文本打完即停不删除
  */
 class TypewriterLabel : public QLabel
@@ -24,7 +24,7 @@ class TypewriterLabel : public QLabel
 public:
     explicit TypewriterLabel(QWidget *parent = nullptr);
 
-    /// 设置轮播文本列表；自动计算 max-width 防抖
+    /// 设置轮播文本列表；按最长文本预留换行高度
     void setTexts(const QStringList &texts);
 
     /// typeMs=100, deleteMs=50, pauseMs=2000（同 Mizuki 博客参数）
@@ -35,11 +35,16 @@ public slots:
     void stop(); // 停止动画，保留当前显示
     void skip(); // 立即跳到下一条文本
 
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+    void changeEvent(QEvent *event) override;
+
 private slots:
     void tick(); // QTimer 回调，驱动状态机
 
 
 private:
+    void updateTextHeight();
     enum class State { Type, Pause, Delete };
 
     QTimer _timer;

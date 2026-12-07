@@ -31,6 +31,7 @@ public:
 
     ResourceManager &operator=(const ResourceManager &) = delete;
 
+    void loadDemoPostCover(); // TODO: 文章 UI 原型临时封面请求。
     void loadFonts(); // 异步下载并注册 Outfit / Yozai 字体
 
 public slots:
@@ -39,6 +40,7 @@ public slots:
     void loadAvatar();    // 异步请求头像图片，失败时保留当前显示
 
 signals:
+    void demoPostCoverReady(QPixmap image);
     void allFontsLoaded(); // 所有字体加载就绪
     void bannerLoading();
     void bannerImageReady(QPixmap image, bool first, bool hasMore);

@@ -173,3 +173,17 @@ void ResourceManager::onAvatarReplyFinished()
     if (!pixmap.isNull())
         emit avatarReady(pixmap);
 }
+
+// TODO: 正式文章数据接入后改由文章资源地址驱动。
+void ResourceManager::loadDemoPostCover()
+{
+    auto *reply = m_networkManager->get(QNetworkRequest(QUrl(ResourcePath::serverBase() + "api/demo/post-cover")));
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        QPixmap cover;
+        if (reply->error() == QNetworkReply::NoError)
+            cover.loadFromData(reply->readAll());
+        if (!cover.isNull()) emit demoPostCoverReady(cover);
+        else qWarning() << "测试文章封面加载失败:" << reply->errorString();
+        reply->deleteLater();
+    });
+}

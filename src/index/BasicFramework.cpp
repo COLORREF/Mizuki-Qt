@@ -1,4 +1,5 @@
 #include "Core/Theme/ThemeModeController.h"
+#include "Core/UiFont.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
 //
@@ -89,7 +90,7 @@ void BasicFramework::initMainUI()
     _wave->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Fixed);
 
     // Match the reference body/CJK font stack. Use logical pixels, like CSS px.
-    QFont indexFont;
+    QFont indexFont = UiFont::make(16);
     indexFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
     indexFont.setPixelSize(16);
     QApplication::setFont(indexFont);

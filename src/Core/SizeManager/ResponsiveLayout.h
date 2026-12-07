@@ -20,6 +20,7 @@ namespace ResponsiveLayout
         int bannerHeight = 240;
         int waveHeight = 0;
         bool stacked = false;
+        bool compactPostCards = false; // Shirone 的视口 md 断点。
     };
 
     constexpr Metrics forWidth(int width)
@@ -29,6 +30,7 @@ namespace ResponsiveLayout
                        width < 768 ? 16 : width < Tablet ? 18 : 24,
                        16, 16}; // Shirone spacing/radius tokens are fixed CSS pixels.
         result.stacked = width < Tablet;
+        result.compactPostCards = width < 768;
         return result;
     }
 }

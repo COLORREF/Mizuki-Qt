@@ -4,12 +4,15 @@
 //
 
 #include "TypewriterLabel.h"
+#include <QResizeEvent>
 
 
 TypewriterLabel::TypewriterLabel(QWidget *parent) :
     QLabel(parent)
 {
     setAlignment(Qt::AlignmentFlag::AlignCenter);
+    setWordWrap(true);
+    setContentsMargins(16, 0, 16, 0);
     connect(&_timer, &QTimer::timeout, this, &TypewriterLabel::tick);
     setTexts({
         QStringLiteral("特別なことはないけど、君がいると十分です"),
@@ -29,6 +32,7 @@ void TypewriterLabel::setTexts(const QStringList &texts)
     _charIdx = 0;
     _state = State::Type;
     setText(QString());
+    updateTextHeight();
 }
 
 void TypewriterLabel::setSpeed(const int typeMs, const int deleteMs, const int pauseMs)
@@ -116,4 +120,26 @@ void TypewriterLabel::tick()
             }
             break;
     }
+}
+
+void TypewriterLabel::updateTextHeight()
+{
+    const int available = qMax(1, width() - contentsMargins().left() - contentsMargins().right());
+    const QFontMetrics metrics(font(), this);
+    int height = metrics.height();
+    for (const auto &text : _texts)
+        height = qMax(height, metrics.boundingRect(QRect(0, 0, available, 10000), Qt::TextWordWrap, text).height());
+    setFixedHeight(height);
+}
+
+void TypewriterLabel::resizeEvent(QResizeEvent *event)
+{
+    QLabel::resizeEvent(event);
+    updateTextHeight();
+}
+
+void TypewriterLabel::changeEvent(QEvent *event)
+{
+    QLabel::changeEvent(event);
+    if (event->type() == QEvent::FontChange) updateTextHeight();
 }

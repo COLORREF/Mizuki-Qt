@@ -1,4 +1,6 @@
+#include "Core/UiFont.h"
 #include "SidebarCards.h"
+#include "Widgets/DrawnIcon/DrawnIcon.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/UiMetrics.h"
 #include <QAbstractButton>
@@ -18,10 +20,7 @@ public:
         setAccessibleName(label);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::StrongFocus);
-        QFont textFont;
-        textFont.setFamilies({"Outfit", "Yozai Medium"});
-        textFont.setPixelSize(14);
-        textFont.setWeight(QFont::Medium);
+        QFont textFont = UiFont::make(14, QFont::Medium);
         setFont(textFont);
         setFixedHeight(count < 0 ? 32 : 40);
         connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
@@ -34,7 +33,7 @@ protected:
     {
         auto &colors = Palette::instance();
         QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
         painter.setPen(Qt::NoPen);
         const bool chip = _count < 0;
         const int radius = chip ? 16 : 12;
@@ -79,6 +78,50 @@ private:
     int _count; // -1 表示无计数徽标的标签。
 };
 
+// 侧栏索引入口只有按钮状态，不连接导航。
+class SidebarIndexButton : public QAbstractButton
+{
+public:
+    SidebarIndexButton(const QString &label, QWidget *parent) : QAbstractButton(parent)
+    {
+        setText(label);
+        setAccessibleName(label);
+        setObjectName("sidebarIndexButton");
+        setFont(UiFont::make(14, QFont::DemiBold));
+        setFixedHeight(40);
+        setFocusPolicy(Qt::StrongFocus);
+        setCursor(Qt::PointingHandCursor);
+        connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
+    }
+protected:
+    void enterEvent(QEnterEvent *event) override { QAbstractButton::enterEvent(event); update(); }
+    void leaveEvent(QEvent *event) override { QAbstractButton::leaveEvent(event); update(); }
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+        const QColor primary = Palette::instance()[ColorRole::Primary];
+        painter.setPen(Qt::NoPen);
+        if (underMouse() || isDown() || hasFocus()) {
+            QColor overlay = primary;
+            overlay.setAlphaF(isDown() || hasFocus() ? 0.12 : 0.08);
+            painter.setBrush(overlay);
+            painter.drawRoundedRect(rect(), 12, 12);
+        }
+        painter.setFont(font());
+        painter.setPen(primary);
+        const int textWidth = fontMetrics().horizontalAdvance(text());
+        const int left = (width() - textWidth - 22) / 2;
+        painter.drawText(QRect(left, 0, textWidth, 40), Qt::AlignVCenter, text());
+        DrawnIcon::paint(painter, DrawnIcon::Kind::Chevron, QRectF(left + textWidth + 4, 11, 18, 18), primary);
+        if (hasFocus()) {
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(primary, 2));
+            painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 12, 12);
+        }
+    }
+};
+
 class TagWrap : public QWidget
 {
 public:
@@ -97,7 +140,7 @@ protected:
     {
         QWidget::resizeEvent(event);
         const int contentHeight = arrange(event->size().width(), true);
-        setMinimumHeight(contentHeight);
+        setFixedHeight(contentHeight);
         updateGeometry();
     }
 private:
@@ -131,14 +174,11 @@ void SidebarCard::paintEvent(QPaintEvent *event)
 {
     MizukiCard::paintEvent(event);
     QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
     painter.setPen(Qt::NoPen);
     painter.setBrush(Palette::instance()[ColorRole::Primary]);
     painter.drawRoundedRect(QRectF(16, 20, 4, 16), 2, 2);
-    QFont titleFont;
-    titleFont.setFamilies({"Outfit", "Yozai Medium"});
-    titleFont.setPixelSize(16);
-    titleFont.setWeight(QFont::DemiBold);
+    QFont titleFont = UiFont::make(16, QFont::DemiBold);
     painter.setFont(titleFont);
     painter.setPen(Palette::instance()[ColorRole::OnSurface]);
     painter.drawText(QRect(28, 16, width() - 44, 24), Qt::AlignVCenter, _title);
@@ -147,12 +187,24 @@ void SidebarCard::paintEvent(QPaintEvent *event)
 CategoriesCard::CategoriesCard(const QList<CategoryItem> &items, QWidget *parent)
     : SidebarCard(QStringLiteral("分类"), parent)
 {
-    for (const auto &item : items)
-        contentLayout->addWidget(new SidebarButton(item.name, item.count, this));
+    // sidebarConfig 默认分类上限5项、标签上限6项。
+    auto *list = new QWidget(this);
+    auto *rows = new QVBoxLayout(list);
+    rows->setContentsMargins(0, 0, 0, 0);
+    rows->setSpacing(2);
+    for (const auto &item : items.sliced(0, qMin(5, items.size())))
+        rows->addWidget(new SidebarButton(item.name, item.count, list));
+    contentLayout->setSpacing(8);
+    contentLayout->addWidget(list);
+    if (items.size() > 5)
+        contentLayout->addWidget(new SidebarIndexButton(QStringLiteral("查看全部分类"), this));
 }
 
 TagsCard::TagsCard(const QStringList &tags, QWidget *parent)
     : SidebarCard(QStringLiteral("标签"), parent)
 {
-    contentLayout->addWidget(new TagWrap(tags, this));
+    contentLayout->setSpacing(8);
+    contentLayout->addWidget(new TagWrap(tags.sliced(0, qMin(6, tags.size())), this));
+    if (tags.size() > 6)
+        contentLayout->addWidget(new SidebarIndexButton(QStringLiteral("查看全部标签"), this));
 }

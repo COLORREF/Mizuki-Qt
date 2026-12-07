@@ -7,6 +7,8 @@
 // You may need to build the project (run Qt uic code generator) to get "ui_ContentWidget.h" resolved
 
 #include "ContentWidget.h"
+#include "Widgets/PostCard/PostCard.h"
+#include "Core/ResourceManager/ResourceManager.h"
 
 #include <algorithm>
 
@@ -18,6 +20,8 @@
 #include "Core/Theme/ThemeModeController.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
+#include "Widgets/SiteStatsCard/SiteStatsCard.h"
+#include "Widgets/CalendarCard/CalendarCard.h"
 
 ContentWidget::ContentWidget(QWidget *parent) :
     QWidget(parent),
@@ -52,8 +56,8 @@ ContentWidget::ContentWidget(QWidget *parent) :
     _parcelLayout->addWidget(_middleBar);
     _parcelLayout->addWidget(_rightBar);
 
-    auto *spacer_left = new QSpacerItem(40, 20, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum);
-    auto *spacer_right = new QSpacerItem(40, 20, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum);
+    auto *spacer_left = new QSpacerItem(0, 0, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum);
+    auto *spacer_right = new QSpacerItem(0, 0, QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Minimum);
     _contentLayout->addItem(spacer_left);
     _contentLayout->addWidget(_parcel);
     _contentLayout->setStretch(1, 1);
@@ -61,9 +65,9 @@ ContentWidget::ContentWidget(QWidget *parent) :
 
 
     _leftBarLayout->setContentsMargins(0, 0, 0, 0);
-    _leftBarLayout->setSpacing(0);
+    _leftBarLayout->setSpacing(UiMetrics::Gap);
     _leftBarLayout->addWidget(_profileCard);
-    _leftBarLayout->addItem(new QSpacerItem(40, 20, QSizePolicy::Policy::Preferred, QSizePolicy::Policy::Expanding));
+
 
     auto *posts = new QVBoxLayout(_middleBar);
     auto *right = new QVBoxLayout(_rightBar);
@@ -71,30 +75,31 @@ ContentWidget::ContentWidget(QWidget *parent) :
     right->setContentsMargins(0, 0, 0, 0);
     posts->setSpacing(UiMetrics::Gap);
     right->setSpacing(UiMetrics::Gap);
-    auto addPlaceholder = [this](QVBoxLayout *layout, const QString &text, int height) {
-        auto *block = new QLabel(text, this);
-        block->setObjectName("layoutPlaceholder");
-        block->setProperty("cardRadius", UiMetrics::CardRadius);
-        block->setAlignment(Qt::AlignCenter);
-        block->setMinimumWidth(0);
-        block->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        block->setFixedHeight(height);
-        auto recolor = [block]() {
-            block->setStyleSheet(QString("background:%1; color:%2; border-radius:%3px;")
-                .arg(Palette::instance()[ColorRole::CardBg].name(),
-                     Palette::instance()[ColorRole::ContentMeta].name()).arg(block->property("cardRadius").toInt()));
-        };
-        connect(&Palette::instance(), &Palette::appColorChange, block, recolor);
-        recolor();
-        layout->addWidget(block);
-    };
-    for (int i = 1; i <= 3; ++i)
-        addPlaceholder(posts, QStringLiteral("文章卡片 %1").arg(i), 240);
-    addPlaceholder(right, QStringLiteral("站点统计"), 160);
-    addPlaceholder(right, QStringLiteral("日历"), 280);
+    // TODO: UI 原型示例，正式文章列表接入后由文章数据生成。
+    auto *guide = new PostCard({"Shirone Authoring & Usage Guide", "2026-08-26", "Guides", "648 字",
+        "A comprehensive guide to post authoring, frontmatter schema, Markdown extensions, encryption, and media in Shirone.",
+        {"Shirone", "Guide", "Markdown", "M3E", "Blogging"}, true, false, true}, _middleBar);
+    posts->addWidget(guide);
+    posts->addWidget(new PostCard({"Password Protection and Post Encryption Demo", "2026-08-20", "Examples", "",
+        "该文章内容已加密，请输入密码后查看。", {"Demo", "Security", "Encryption", "Markdown"}, true, true, false}, _middleBar));
+    posts->addWidget(new PostCard({"Shirone Markdown Enhancements", "2026-08-19", "Guides", "18412 字",
+        "Explore Shirone's custom Markdown extensions, expressive components, and authoring syntax.",
+        {"Demo", "Markdown", "Extensions", "Theme", "Shirone"}, true, false, false}, _middleBar));
+    connect(&ResourceManager::manager(), &ResourceManager::demoPostCoverReady, guide, &PostCard::setCover);
+    ResourceManager::manager().loadDemoPostCover();
+    using StatsIcon = SiteStatsItem::Icon;
+    right->addWidget(new SiteStatsCard({
+        {"文章", "18", StatsIcon::Article}, {"瞬间", "6", StatsIcon::Forum},
+        {"分类", "4", StatsIcon::Folder}, {"标签", "8", StatsIcon::Tag},
+        {"系列", "2", StatsIcon::Book}, {"总字数", "24,680", StatsIcon::Edit},
+        {"运行天数", "128", StatsIcon::Calendar}, {"最近更新", "今天", StatsIcon::Update}
+    }, _rightBar));
+    const QDate today = QDate::currentDate();
+    right->addWidget(new CalendarCard({today, today.addDays(-2), today.addDays(-5), today.addDays(-10)}, _rightBar));
     // 静态展示数据，后续可由页面传入实际内容。
-    right->addWidget(new CategoriesCard({{"技术", 8}, {"生活", 5}, {"随笔", 3}, {"旅行", 2}}, _rightBar));
-    right->addWidget(new TagsCard({"Astro", "Shirone", "Markdown", "教程", "日常", "摄影", "设计", "开源"}, _rightBar));
+    _leftBarLayout->addWidget(new CategoriesCard({{"技术", 8}, {"生活", 5}, {"随笔", 3}, {"旅行", 2}}, _leftBar));
+    _leftBarLayout->addWidget(new TagsCard({"Astro", "Shirone", "Markdown", "教程", "日常", "摄影", "设计", "开源"}, _leftBar));
+    _leftBarLayout->addStretch();
     posts->addStretch();
     right->addStretch();
 
@@ -118,20 +123,19 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics) const
 {
     _parcelLayout->setSpacing(metrics.gap);
     _parcelLayout->setContentsMargins(metrics.margin, metrics.gap, metrics.margin, metrics.gap);
+    _leftBarLayout->setSpacing(metrics.gap);
+    _profileCard->setCompact(metrics.stacked);
+    for (auto *card : _middleBar->findChildren<PostCard *>(QString(), Qt::FindDirectChildrenOnly))
+        card->setCompact(metrics.compactPostCards);
     for (QWidget *column : {_middleBar, _rightBar})
         column->layout()->setSpacing(metrics.gap);
-    for (auto *block : findChildren<QLabel *>("layoutPlaceholder")) {
-        block->setProperty("cardRadius", metrics.cardRadius);
-        block->setStyleSheet(QString("background:%1; color:%2; border-radius:%3px;")
-            .arg(Palette::instance()[ColorRole::CardBg].name(),
-                 Palette::instance()[ColorRole::ContentMeta].name()).arg(metrics.cardRadius));
-    }
     _leftBar->setVisible(metrics.leftVisible);
     _rightBar->setVisible(metrics.rightVisible);
     // Below lg, Shirone places the primary sidebar after the main content.
     _parcelLayout->setDirection(metrics.stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     _parcelLayout->removeWidget(_leftBar);
     _parcelLayout->insertWidget(metrics.stacked ? 1 : 0, _leftBar);
+    _leftBar->setSizePolicy(metrics.stacked ? QSizePolicy::Expanding : QSizePolicy::Fixed, QSizePolicy::Preferred);
     _leftBar->setMinimumWidth(metrics.stacked ? 0 : UiMetrics::SidebarWidth);
     _leftBar->setMaximumWidth(metrics.stacked ? QWIDGETSIZE_MAX : UiMetrics::SidebarWidth);
     _rightBar->setFixedWidth(UiMetrics::SidebarWidth);

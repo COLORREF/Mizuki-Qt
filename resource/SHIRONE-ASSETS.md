@@ -11,3 +11,5 @@
 旧素材可从 Qt 提交 `2d34a65` 恢复，历史来源见 MIZUKI-ASSETS.md。本次未引入未使用的图标、文章图片和音频。字体回退与浏览器的逐字符 CSS 字体栈仍需视觉验证。
 
 Banner 与头像均从后端加载，Qt 资源包仅保留配色和资料配置。
+
+- 文章 UI 原型封面 `run/server/www/Images/Posts/guide-cover.jpeg` 复制自参考项目 `src/content/posts/guide/cover.jpeg`，通过临时接口 `/api/demo/post-cover` 提供；沿用参考项目许可，不嵌入 Qt 资源包。
