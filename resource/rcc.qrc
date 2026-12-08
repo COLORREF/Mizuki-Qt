@@ -3,5 +3,30 @@
         <file>Profiles/Palette/ColorProfile.json</file>
         <file>Profiles/Palette/ShironeSchemes.json</file>
         <file>Profiles/Profile.json</file>
+        <file>icons/MaterialSymbols/article-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/forum-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/folder-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/tag-rounded.svg</file>
+        <file>icons/MaterialSymbols/book-2-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/auto-stories-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/edit-note-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/calendar-today-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/calendar-month-outline-rounded.svg</file>
+        <file>icons/MaterialSymbols/update-rounded.svg</file>
+        <file>icons/MaterialSymbols/chevron-right-rounded.svg</file>
+        <file>icons/MaterialSymbols/chevron-left-rounded.svg</file>
+        <file>icons/MaterialSymbols/keep-rounded.svg</file>
+        <file>icons/MaterialSymbols/lock-rounded.svg</file>
+        <file>icons/MaterialSymbols/play-arrow-rounded.svg</file>
+        <file>icons/MaterialSymbols/pause-rounded.svg</file>
+        <file>icons/MaterialSymbols/skip-previous-rounded.svg</file>
+        <file>icons/MaterialSymbols/skip-next-rounded.svg</file>
+        <file>icons/MaterialSymbols/repeat-rounded.svg</file>
+        <file>icons/MaterialSymbols/queue-music-rounded.svg</file>
+        <file>icons/MaterialSymbols/volume-up-rounded.svg</file>
+        <file>icons/MaterialSymbols/volume-off-rounded.svg</file>
+        <file>icons/MaterialSymbols/close-rounded.svg</file>
+        <file>icons/MaterialSymbols/arrow-outward-rounded.svg</file>
+        <file>icons/MaterialSymbols/home.svg</file>
     </qresource>
 </RCC>

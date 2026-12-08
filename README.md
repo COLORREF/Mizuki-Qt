@@ -4,7 +4,7 @@ Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Shirone](https://github.com/Ly
 
 当前项目仍处于早期开发阶段，已经完成首页基础框架、轮播 Banner、打字机文案、波浪分隔、深浅色主题基础设施、字体/图片资源加载，以及 Django 静态文件和图片 API。
 
-当前资源映射见 `resource/SHIRONE-ASSETS.md`。
+当前资源映射见 `resource/SHIRONE-ASSETS.md`。界面图标从参考项目使用的 Material Symbols 提取为 SVG 并编入 qrc，由 `src/Widgets/SvgIcon` 统一着色和缓存。
 
 ## 参考基准
 
@@ -20,7 +20,7 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 ## 技术栈
 
 - C++17
-- Qt 6：Core、Gui、Widgets、Network
+- Qt 6：Core、Gui、Widgets、Network、Svg
 - CMake 3.16+
 - Qt for WebAssembly
 - Python + Django
@@ -30,7 +30,9 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 已完成：
 
 - 首页主体框架与响应式尺寸计算
-- 分类、标签、站点统计与日历侧栏卡片 UI 原型，包含徽标、标签换行及本地切月效果
+- 文章区类别栏 UI，含首页、归档、分类数量徽标及横向滚动
+- 分类、系列、标签、站点统计与日历侧栏卡片 UI 原型，包含徽标、标签换行及本地切月效果
+- 音乐播放器与公告 UI 原型，音乐支持本地按钮/滑块状态展示
 - 首页 Banner 图片轮播、缩放与淡入淡出
 - 打字机文字组件
 - 波浪形视觉组件
@@ -48,6 +50,8 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 - 更完整的构建脚本和发布流程
 
 当前优先完善首页 UI 原型。分类与标签卡片位于 `src/Widgets/SidebarCards`，由 `ContentWidget` 传入静态示例内容，颜色跟随现有 `Palette` 的深浅主题及自定义色相。分类和标签按参考配置排列在左侧主栏、资料卡下方，分别超过5项、6项时显示「查看全部」UI入口；站点统计和日历分别位于 `src/Widgets/SiteStatsCard`、`src/Widgets/CalendarCard`，也使用页面传入的静态示例数据；日历支持本地切月、返回本月及有文日期选中。文章区域已使用 `src/Widgets/PostCard` 的有封面和无封面卡片原型，卡片按视口768px切换封面布局，移动封面采用内缩16px的2:1比例；文章内容为静态示例，封面通过临时接口 `/api/demo/post-cover` 获取。
+
+左侧主栏顺序为资料卡、音乐播放器、公告、分类、系列、标签；1024px以下整体置于文章区域下方，右侧统计和日历在1280px以下隐藏。音乐、公告、系列分别位于 `src/Widgets/MusicPlayerCard`、`src/Widgets/AnnouncementCard`、`src/Widgets/SeriesCard`，沿用 SidebarCard 继承方式。音乐封面通过 `/api/demo/music-cover` 临时获取，入口和客户端函数均标有 TODO。播放按钮、进度和音量仅更新本地 UI 状态，公告及系列按钮仅呈现视觉效果。
 
 现有 `CategoriesCard(items, parent)` 与 `TagsCard(tags, parent)` 在构造时生成按钮，尚未提供动态增删改、编辑、链接跳转和后端数据接口。数据通信及局部刷新留待 UI 原型完善后接入，Live2D 暂不纳入初期开发。
 
@@ -89,7 +93,7 @@ cd reference/Shirone
 
 准备环境：
 
-1. 安装 Qt 6，并确保包含 Widgets、Network 等模块。
+1. 当前本机使用 Qt 6.12.1，路径为 `D:/ProgramFiles/Qt/6.12.1`，桌面套件为 `msvc2022_64`，包含 Widgets、Network、Svg 模块。
 2. 如需构建 WebAssembly 版本，安装 Qt WebAssembly kit 和 Emscripten 环境。
 3. 安装 Python，并在 `run/server` 下安装后端依赖。
 
@@ -113,6 +117,13 @@ cd run
 ```powershell
 cd run/server
 python manage.py runserver 0.0.0.0:8000
+```
+
+Qt 升级后应重新配置 CMake，避免缓存继续引用旧套件。本次已将桌面构建缓存和本地 IDE 运行路径更新至 6.12.1。在 MSVC 开发者 PowerShell 中可执行：
+
+```powershell
+cmake -S . -B cmake-build-release -U "Qt6*_DIR" -U "WINDEPLOYQT_EXECUTABLE"
+cmake --build cmake-build-release -j 4
 ```
 
 构建 Qt 项目：

@@ -1,7 +1,7 @@
 #include "PostCard.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
-#include "Widgets/DrawnIcon/DrawnIcon.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QResizeEvent>
@@ -61,7 +61,7 @@ void drawTextBlock(QPainter &painter, const TextBlock &block, QColor color)
 
 struct MetaItem
 {
-    DrawnIcon::Kind icon;
+    SvgIcon::Kind icon;
     QString text;
     QRectF rect;
 };
@@ -133,8 +133,8 @@ PostCard::Layout PostCard::calculateLayout(int width) const
     const QFont metaFont = UiFont::make(14, QFont::Medium);
     const QFontMetricsF metaMetrics(metaFont, this);
     const qreal metaRowHeight = qMax(32.0, metaMetrics.height());
-    QList<MetaItem> items = {{DrawnIcon::Kind::Calendar, _data.date, {}}, {DrawnIcon::Kind::Book, _data.category, {}}};
-    if (!_data.wordCount.isEmpty()) items.append({DrawnIcon::Kind::Article, _data.wordCount, {}});
+    QList<MetaItem> items = {{SvgIcon::Kind::Calendar, _data.date, {}}, {SvgIcon::Kind::Book, _data.category, {}}};
+    if (!_data.wordCount.isEmpty()) items.append({SvgIcon::Kind::Article, _data.wordCount, {}});
     qreal x = padding;
     for (auto item : items) {
         const qreal itemWidth = qMin(available, 40.0 + qCeil(metaMetrics.horizontalAdvance(item.text)));
@@ -229,24 +229,24 @@ void PostCard::paintEvent(QPaintEvent *event)
     if (!layout.badge.isEmpty()) {
         painter.setBrush(colors[_data.pinned ? ColorRole::PrimaryContainer : ColorRole::TertiaryContainer]);
         painter.drawRoundedRect(layout.badge, 12, 12);
-        DrawnIcon::paint(painter, _data.pinned ? DrawnIcon::Kind::Pin : DrawnIcon::Kind::Lock,
+        SvgIcon::paint(painter, _data.pinned ? SvgIcon::Kind::Pin : SvgIcon::Kind::Lock,
             layout.badge.adjusted(5, 5, -5, -5), colors[_data.pinned ? ColorRole::OnPrimaryContainer : ColorRole::OnTertiaryContainer]);
         if (_data.pinned && _data.encrypted) {
             const QRectF lock(layout.badge.right() - 11, layout.badge.top() - 6, 16, 16);
             painter.setBrush(colors[ColorRole::TertiaryContainer]);
             painter.drawEllipse(lock);
-            DrawnIcon::paint(painter, DrawnIcon::Kind::Lock, lock.adjusted(3, 3, -3, -3), colors[ColorRole::OnTertiaryContainer]);
+            SvgIcon::paint(painter, SvgIcon::Kind::Lock, lock.adjusted(3, 3, -3, -3), colors[ColorRole::OnTertiaryContainer]);
         }
     }
     drawTextBlock(painter, layout.title, colors[underMouse() ? ColorRole::Primary : ColorRole::OnSurface]);
-    DrawnIcon::paint(painter, DrawnIcon::Kind::Chevron, layout.arrow, colors[ColorRole::Primary]);
+    SvgIcon::paint(painter, SvgIcon::Kind::Chevron, layout.arrow, colors[ColorRole::Primary]);
     painter.setFont(UiFont::make(14, QFont::Medium));
     for (const auto &item : layout.meta) {
         const QRectF badge(item.rect.left(), item.rect.top(), 32, 32);
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);
         painter.drawRoundedRect(badge, 8, 8);
-        DrawnIcon::paint(painter, item.icon, badge.adjusted(6, 6, -6, -6), colors[ColorRole::BtnContent]);
+        SvgIcon::paint(painter, item.icon, badge.adjusted(6, 6, -6, -6), colors[ColorRole::BtnContent]);
         painter.setPen(colors[ColorRole::OnSurfaceVariant]);
         const QRectF textRect = item.rect.adjusted(40, 0, 0, 0);
         painter.drawText(textRect, Qt::AlignVCenter, QFontMetricsF(painter.font(), this).elidedText(item.text, Qt::ElideRight, textRect.width()));
@@ -271,7 +271,7 @@ void PostCard::paintEvent(QPaintEvent *event)
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);
         painter.drawRoundedRect(layout.rail, 12, 12);
-        DrawnIcon::paint(painter, DrawnIcon::Kind::Chevron,
+        SvgIcon::paint(painter, SvgIcon::Kind::Chevron,
             QRectF(layout.rail.center() - QPointF(18, 18), QSizeF(36, 36)), colors[ColorRole::Primary]);
     }
 }

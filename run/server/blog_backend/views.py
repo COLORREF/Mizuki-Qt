@@ -41,3 +41,9 @@ def demo_post_cover(request):
     """TODO: UI 原型专用，正式文章接口接入后移除此入口。"""
     from django.http import FileResponse
     return FileResponse((WASM_ROOT / "Images/Posts/guide-cover.jpeg").open("rb"), content_type="image/jpeg")
+
+
+def demo_music_cover(request):
+    """TODO: 音乐播放器 UI 原型封面，正式曲目接口接入后移除。"""
+    from django.http import FileResponse
+    return FileResponse((WASM_ROOT / "Images/Music/dazbee.webp").open("rb"), content_type="image/webp")

@@ -1,3 +1,18 @@
+## 2026-12-08 图标替换为参考 SVG 资源
+
+- 从参考项目使用的 Material Symbols 图标集提取24项 SVG 加入 qrc，保留原始路径并补充 Google / Apache-2.0 来源和许可记录。
+- 新增 SvgIcon 的资源映射、语义色着色和尺寸/DPR缓存，构建增加 Qt6::Svg；替换文章、统计、日历、侧栏索引、音乐和公告中的图标调用。
+- 删除 DrawnIcon 的枚举和手绘路径实现。统计的系列、运行天数分别对齐 auto-stories 与 calendar-month，日历左右箭头使用各自的参考 SVG。
+- Release构建、24项资源有效性、三种DPR/两种着色检查及新卡片深浅主题渲染检查通过。WASM尚未实测。
+
+## 2026-12-08 音乐、公告及系列 UI 原型
+
+- 新增 MusicPlayerCard、AnnouncementCard 和 SeriesCard，沿用 SidebarCard 继承与独立创建；左侧依次排列资料卡、音乐、公告、分类、系列、标签，复用既有1024/1280px侧栏断点规则。
+- 音乐采用52px圆封面、固定尺寸控制按钮、20px高滑块区域，曲目文本单行省略；播放/暂停、音量和进度仅更新本地UI，不接入音频。公告正文自适应换行，提供GitHub及关闭按钮外观。
+- 系列复用分类的计数列表，5项以上显示查看全部系列；空系列不显示。按钮图标继续集中于DrawnIcon，并新增共用CardButton视觉控件。
+- 同步参考音乐封面至后端Images/Music，增加临时 `/api/demo/music-cover` 与 loadDemoMusicCover，TODO标明后续替换为曲目数据驱动。
+- Release构建、Django测试及WebP接口校验通过；Windows原生渲染检查窄侧栏至1000px的控件边界、深浅主题、自定义色相和播放按钮状态，整页320～1600px往返布局回归通过。WASM尚未实测。
+
 ## 2026-12-08 下一阶段卡片抽象封装 TODO
 
 - 在 SidebarCards.h 和 README 记录通用外壳、计数列表、标签及索引按钮的组件化工作，以及可继承 SidebarCardBuilder 的创建函数与虚函数扩展点。

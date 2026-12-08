@@ -25,7 +25,7 @@ protected:
         painter.setPen(Qt::NoPen);
         painter.setBrush(colors[ColorRole::BtnRegularBg]);
         painter.drawRoundedRect(QRectF(0, 0, 32, 32), 8, 8);
-        DrawnIcon::paint(painter, _item.icon, QRectF(6, 6, 20, 20), colors[ColorRole::BtnContent]);
+        SvgIcon::paint(painter, _item.icon, QRectF(6, 6, 20, 20), colors[ColorRole::BtnContent]);
         QFont font = UiFont::make(14, QFont::Medium);
         painter.setFont(font);
         painter.setPen(colors[ColorRole::OnSurfaceVariant]);

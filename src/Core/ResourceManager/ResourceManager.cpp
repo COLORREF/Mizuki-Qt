@@ -187,3 +187,17 @@ void ResourceManager::loadDemoPostCover()
         reply->deleteLater();
     });
 }
+
+// TODO: UI 原型临时入口，后续由曲目数据中的封面地址驱动。
+void ResourceManager::loadDemoMusicCover()
+{
+    auto *reply = m_networkManager->get(QNetworkRequest(QUrl(ResourcePath::serverBase() + "api/demo/music-cover")));
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        QPixmap cover;
+        if (reply->error() == QNetworkReply::NoError)
+            cover.loadFromData(reply->readAll());
+        if (!cover.isNull()) emit demoMusicCoverReady(cover);
+        else qWarning() << "测试音乐封面加载失败:" << reply->errorString();
+        reply->deleteLater();
+    });
+}

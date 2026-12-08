@@ -1,6 +1,6 @@
 #include "Core/UiFont.h"
 #include "CalendarCard.h"
-#include "Widgets/DrawnIcon/DrawnIcon.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
 #include "Core/Paltette/Palette.h"
 #include <QGridLayout>
 #include <QLabel>
@@ -19,8 +19,7 @@ protected:
         QPushButton::paintEvent(event);
         QPainter painter(this);
         painter.translate(width() / 2.0, height() / 2.0);
-        if (_previous) painter.rotate(180);
-        DrawnIcon::paint(painter, DrawnIcon::Kind::Chevron, QRectF(-10, -10, 20, 20),
+        SvgIcon::paint(painter, _previous ? SvgIcon::Kind::ChevronLeft : SvgIcon::Kind::Chevron, QRectF(-10, -10, 20, 20),
                          Palette::instance()[ColorRole::OnSurfaceVariant]);
     }
 private:

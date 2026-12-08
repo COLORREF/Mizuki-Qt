@@ -22,6 +22,10 @@
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include "Widgets/SiteStatsCard/SiteStatsCard.h"
 #include "Widgets/CalendarCard/CalendarCard.h"
+#include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
+#include "Widgets/AnnouncementCard/AnnouncementCard.h"
+#include "Widgets/SeriesCard/SeriesCard.h"
+#include "Widgets/CategoryBar/CategoryBar.h"
 
 ContentWidget::ContentWidget(QWidget *parent) :
     QWidget(parent),
@@ -67,6 +71,11 @@ ContentWidget::ContentWidget(QWidget *parent) :
     _leftBarLayout->setContentsMargins(0, 0, 0, 0);
     _leftBarLayout->setSpacing(UiMetrics::Gap);
     _leftBarLayout->addWidget(_profileCard);
+    auto *music = new MusicPlayerCard({QStringLiteral("口笛で愛は歌えない"), "Dazbee", 241}, _leftBar);
+    _leftBarLayout->addWidget(music);
+    connect(&ResourceManager::manager(), &ResourceManager::demoMusicCoverReady, music, &MusicPlayerCard::setCover);
+    ResourceManager::manager().loadDemoMusicCover();
+    _leftBarLayout->addWidget(new AnnouncementCard("The only way to do great work is to love what you do", _leftBar));
 
 
     auto *posts = new QVBoxLayout(_middleBar);
@@ -75,6 +84,8 @@ ContentWidget::ContentWidget(QWidget *parent) :
     right->setContentsMargins(0, 0, 0, 0);
     posts->setSpacing(UiMetrics::Gap);
     right->setSpacing(UiMetrics::Gap);
+    const QList<CategoryItem> categories = {{QStringLiteral("例子"), 7}, {QStringLiteral("指南"), 13}};
+    posts->addWidget(new CategoryBar(categories, _middleBar));
     // TODO: UI 原型示例，正式文章列表接入后由文章数据生成。
     auto *guide = new PostCard({"Shirone Authoring & Usage Guide", "2026-08-26", "Guides", "648 字",
         "A comprehensive guide to post authoring, frontmatter schema, Markdown extensions, encryption, and media in Shirone.",
@@ -91,13 +102,14 @@ ContentWidget::ContentWidget(QWidget *parent) :
     right->addWidget(new SiteStatsCard({
         {"文章", "18", StatsIcon::Article}, {"瞬间", "6", StatsIcon::Forum},
         {"分类", "4", StatsIcon::Folder}, {"标签", "8", StatsIcon::Tag},
-        {"系列", "2", StatsIcon::Book}, {"总字数", "24,680", StatsIcon::Edit},
-        {"运行天数", "128", StatsIcon::Calendar}, {"最近更新", "今天", StatsIcon::Update}
+        {"系列", "2", StatsIcon::Stories}, {"总字数", "24,680", StatsIcon::Edit},
+        {"运行天数", "128", StatsIcon::CalendarMonth}, {"最近更新", "今天", StatsIcon::Update}
     }, _rightBar));
     const QDate today = QDate::currentDate();
     right->addWidget(new CalendarCard({today, today.addDays(-2), today.addDays(-5), today.addDays(-10)}, _rightBar));
     // 静态展示数据，后续可由页面传入实际内容。
-    _leftBarLayout->addWidget(new CategoriesCard({{"技术", 8}, {"生活", 5}, {"随笔", 3}, {"旅行", 2}}, _leftBar));
+    _leftBarLayout->addWidget(new CategoriesCard(categories, _leftBar));
+    _leftBarLayout->addWidget(new SeriesCard({{"Media Embeds", 2}, {"Markdown Syntax Guide", 3}}, _leftBar));
     _leftBarLayout->addWidget(new TagsCard({"Astro", "Shirone", "Markdown", "教程", "日常", "摄影", "设计", "开源"}, _leftBar));
     _leftBarLayout->addStretch();
     posts->addStretch();

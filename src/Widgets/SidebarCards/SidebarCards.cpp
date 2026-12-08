@@ -1,6 +1,6 @@
 #include "Core/UiFont.h"
 #include "SidebarCards.h"
-#include "Widgets/DrawnIcon/DrawnIcon.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/UiMetrics.h"
 #include <QAbstractButton>
@@ -113,7 +113,7 @@ protected:
         const int textWidth = fontMetrics().horizontalAdvance(text());
         const int left = (width() - textWidth - 22) / 2;
         painter.drawText(QRect(left, 0, textWidth, 40), Qt::AlignVCenter, text());
-        DrawnIcon::paint(painter, DrawnIcon::Kind::Chevron, QRectF(left + textWidth + 4, 11, 18, 18), primary);
+        SvgIcon::paint(painter, SvgIcon::Kind::Chevron, QRectF(left + textWidth + 4, 11, 18, 18), primary);
         if (hasFocus()) {
             painter.setBrush(Qt::NoBrush);
             painter.setPen(QPen(primary, 2));
@@ -185,7 +185,10 @@ void SidebarCard::paintEvent(QPaintEvent *event)
 }
 
 CategoriesCard::CategoriesCard(const QList<CategoryItem> &items, QWidget *parent)
-    : SidebarCard(QStringLiteral("分类"), parent)
+    : CategoriesCard(QStringLiteral("分类"), items, QStringLiteral("查看全部分类"), parent) {}
+
+CategoriesCard::CategoriesCard(const QString &title, const QList<CategoryItem> &items, const QString &footerText, QWidget *parent)
+    : SidebarCard(title, parent)
 {
     // sidebarConfig 默认分类上限5项、标签上限6项。
     auto *list = new QWidget(this);
@@ -197,7 +200,7 @@ CategoriesCard::CategoriesCard(const QList<CategoryItem> &items, QWidget *parent
     contentLayout->setSpacing(8);
     contentLayout->addWidget(list);
     if (items.size() > 5)
-        contentLayout->addWidget(new SidebarIndexButton(QStringLiteral("查看全部分类"), this));
+        contentLayout->addWidget(new SidebarIndexButton(footerText, this));
 }
 
 TagsCard::TagsCard(const QStringList &tags, QWidget *parent)

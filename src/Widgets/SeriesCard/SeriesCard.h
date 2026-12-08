@@ -1,0 +1,9 @@
+#pragma once
+#include "Widgets/SidebarCards/SidebarCards.h"
+
+// 系列与分类共用「名称 + 数量徽标」列表样式。
+class SeriesCard : public CategoriesCard
+{
+public:
+    explicit SeriesCard(const QList<CategoryItem> &items, QWidget *parent = nullptr);
+};

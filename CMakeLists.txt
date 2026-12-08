@@ -10,12 +10,13 @@ set(CMAKE_CXX_STANDARD 17)                                              # 使用
 set(CMAKE_CXX_STANDARD_REQUIRED ON)                                     # 编译器不支持则报错
 
 # ── Qt 依赖（所有平台通用） ───────────────────────────
-set(CMAKE_PREFIX_PATH "D:/ProgramFiles/Qt/6.12.0/msvc2022_64")
+set(CMAKE_PREFIX_PATH "D:/ProgramFiles/Qt/6.12.1/msvc2022_64")
 find_package(Qt6 REQUIRED COMPONENTS                                    # 查找 Qt6 依赖
         Core                                                            # 核心库 (信号槽、事件循环)
         Gui                                                             # 图形界面基础
         Widgets                                                         # 桌面控件 (按钮、文本框等)
         Network
+        Svg
 )
 
 # ── 源文件列表 ──────────────────────────────────────
@@ -46,6 +47,7 @@ target_link_libraries(Mizuki-Qt PRIVATE                                # 链接 
         Qt6::Gui
         Qt6::Widgets
         Qt6::Network
+        Qt6::Svg
 )
 
 set(PROJECT_SRC_INCLUDE_DIRS

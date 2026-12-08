@@ -13,3 +13,9 @@
 Banner 与头像均从后端加载，Qt 资源包仅保留配色和资料配置。
 
 - 文章 UI 原型封面 `run/server/www/Images/Posts/guide-cover.jpeg` 复制自参考项目 `src/content/posts/guide/cover.jpeg`，通过临时接口 `/api/demo/post-cover` 提供；沿用参考项目许可，不嵌入 Qt 资源包。
+
+- 音乐 UI 原型封面 `run/server/www/Images/Music/dazbee.webp` 复制自参考项目 `src/assets/images/music/dazbee.webp`，通过临时接口 `/api/demo/music-cover` 提供，沿用上游素材许可；曲目标题、歌手和时长参照 `src/data/music.ts`。本轮未复制音频。
+
+- Qt内置图标位于 `resource/icons/MaterialSymbols`，从参考环境 `@iconify-json/material-symbols` 1.2.101 中提取当前用到的25项SVG，路径保持原样。Google Material Symbols 使用 Apache-2.0，许可副本位于 `resource/licenses/MaterialSymbols/LICENSE`，详细映射见 `SvgIcon.cpp`。
+
+- CategoryBar 的首页图标提取为 `home.svg`，对应参考 `CategoryBar.astro` 中的 `material-symbols:home`。

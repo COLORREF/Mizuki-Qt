@@ -34,6 +34,8 @@ class CategoriesCard : public SidebarCard
 {
 public:
     explicit CategoriesCard(const QList<CategoryItem> &items, QWidget *parent = nullptr);
+protected:
+    CategoriesCard(const QString &title, const QList<CategoryItem> &items, const QString &footerText, QWidget *parent);
 };
 
 class TagsCard : public SidebarCard

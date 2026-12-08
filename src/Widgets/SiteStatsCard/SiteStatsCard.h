@@ -1,10 +1,10 @@
 #pragma once
 #include "Widgets/SidebarCards/SidebarCards.h"
-#include "Widgets/DrawnIcon/DrawnIcon.h"
+#include "Widgets/SvgIcon/SvgIcon.h"
 
 struct SiteStatsItem
 {
-    using Icon = DrawnIcon::Kind;
+    using Icon = SvgIcon::Kind;
     QString label;
     QString value;
     Icon icon;
