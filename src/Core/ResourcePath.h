@@ -7,6 +7,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 
 // ============================================================
 // 资源路径统一声明
@@ -34,6 +35,13 @@ namespace ResourcePath
         {
             return QStringLiteral("Images/Profile/avatar.webp");
         }
+
+        // 只读内容接口（v1），相对 serverBase() 解析
+        inline QString apiHome() { return QStringLiteral("api/v1/home"); }
+
+        inline QString apiPosts() { return QStringLiteral("api/v1/posts"); }
+
+        inline QString apiCalendar() { return QStringLiteral("api/v1/calendar"); }
     }
 
     // ─────────────────────────────────────────────
@@ -53,6 +61,12 @@ namespace ResourcePath
 #else
     inline QString serverBase() { return QString(); }
 #endif
+
+    // 相对路径统一经 QUrl::resolved 拼接：避免手工字符串拼接漏掉斜杠
+    inline QUrl resolveServerUrl(const QString &path)
+    {
+        return QUrl(serverBase()).resolved(QUrl(path));
+    }
 } // namespace ResourcePath
 
 #endif //MIZUKI_QT_RESOURCEPATH_H

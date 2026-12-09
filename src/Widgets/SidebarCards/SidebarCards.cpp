@@ -7,8 +7,23 @@
 #include <QPainter>
 #include <QVBoxLayout>
 #include <QResizeEvent>
+#include <functional>
 
 namespace {
+// 内容整体重建：先摘除布局项，再销毁旧控件，避免重复行残留。
+void clearLayout(QVBoxLayout *layout)
+{
+    while (QLayoutItem *item = layout->takeAt(0))
+    {
+        if (QWidget *widget = item->widget())
+        {
+            widget->hide();
+            widget->deleteLater();
+        }
+        delete item;
+    }
+}
+
 // 对齐 CategoryList 的文本按钮与 TagList 的 tonal chip。
 class SidebarButton : public QAbstractButton
 {
@@ -122,17 +137,75 @@ protected:
     }
 };
 
+// 标签 chip 直接持有后端稳定 ID，点击上报时不再按展示名反查。
+class TagChip : public QAbstractButton
+{
+public:
+    TagChip(const TagItem &item, QWidget *parent)
+        : QAbstractButton(parent), _id(item.id)
+    {
+        setText(item.name);
+        setAccessibleName(item.name);
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::StrongFocus);
+        setFont(UiFont::make(12, QFont::Medium));
+        setFixedHeight(32);
+        connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
+    }
+    const QString &id() const { return _id; }
+    QSize sizeHint() const override { return {fontMetrics().horizontalAdvance(text()) + 24, height()}; }
+protected:
+    void enterEvent(QEnterEvent *event) override { QAbstractButton::enterEvent(event); update(); }
+    void leaveEvent(QEvent *event) override { QAbstractButton::leaveEvent(event); update(); }
+    void paintEvent(QPaintEvent *) override
+    {
+        auto &colors = Palette::instance();
+        QPainter painter(this);
+        painter.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
+        painter.setPen(Qt::NoPen);
+        const auto role = isDown() ? ColorRole::BtnRegularBgActive
+            : underMouse() ? ColorRole::BtnRegularBgHover : ColorRole::BtnRegularBg;
+        painter.setBrush(colors[role]);
+        painter.drawRoundedRect(rect(), 16, 16);
+        if (underMouse() || isDown() || hasFocus()) {
+            QColor overlay = colors[ColorRole::OnSurfaceVariant];
+            overlay.setAlphaF(isDown() || hasFocus() ? 0.12 : 0.08);
+            painter.setBrush(overlay);
+            painter.drawRoundedRect(rect(), 16, 16);
+        }
+        const QRect textRect = rect().adjusted(12, 0, -8, 0);
+        painter.setFont(font());
+        painter.setPen(colors[ColorRole::BtnContent]);
+        painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
+                         fontMetrics().elidedText(text(), Qt::ElideRight, textRect.width()));
+        if (hasFocus()) {
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(colors[ColorRole::Primary], 2));
+            painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), 16, 16);
+        }
+    }
+private:
+    QString _id;
+};
+
 class TagWrap : public QWidget
 {
 public:
-    TagWrap(const QStringList &tags, QWidget *parent) : QWidget(parent)
+    TagWrap(const QList<TagItem> &tags, QWidget *parent) : QWidget(parent)
     {
-        for (const auto &tag : tags)
-            _buttons.append(new SidebarButton(tag, -1, this));
+        for (const auto &tag : tags) {
+            auto *chip = new TagChip(tag, this);
+            connect(chip, &QAbstractButton::clicked, this, [this, chip] {
+                if (tagActivated) tagActivated(chip->id());
+            });
+            _chips.append(chip);
+        }
         QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         policy.setHeightForWidth(true);
         setSizePolicy(policy);
     }
+    // 点击由 TagsCard 转发为 tagActivated(id)。
+    std::function<void(const QString &)> tagActivated;
     int heightForWidth(int width) const override { return arrange(width, false); }
     QSize sizeHint() const override { return {248, heightForWidth(248)}; }
 protected:
@@ -148,15 +221,15 @@ private:
     {
         int x = 0;
         int y = 0;
-        for (auto *button : _buttons) {
-            const int itemWidth = qMin(width, button->sizeHint().width());
+        for (auto *chip : _chips) {
+            const int itemWidth = qMin(width, chip->sizeHint().width());
             if (x > 0 && x + itemWidth > width) { x = 0; y += 40; }
-            if (apply) button->setGeometry(x, y, itemWidth, 32);
+            if (apply) chip->setGeometry(x, y, itemWidth, 32);
             x += itemWidth + 8;
         }
-        return _buttons.isEmpty() ? 0 : y + 32;
+        return _chips.isEmpty() ? 0 : y + 32;
     }
-    QList<SidebarButton *> _buttons;
+    QList<TagChip *> _chips;
 };
 }
 
@@ -168,6 +241,19 @@ SidebarCard::SidebarCard(const QString &title, QWidget *parent)
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     contentLayout->setContentsMargins(16, 48, 16, 16);
     contentLayout->setSpacing(2);
+}
+
+void SidebarCard::setTitle(const QString &title)
+{
+    if (_title == title)
+        return;
+    _title = title;
+    update();
+}
+
+void SidebarCard::clearContent()
+{
+    clearLayout(contentLayout);
 }
 
 void SidebarCard::paintEvent(QPaintEvent *event)
@@ -188,26 +274,91 @@ CategoriesCard::CategoriesCard(const QList<CategoryItem> &items, QWidget *parent
     : CategoriesCard(QStringLiteral("分类"), items, QStringLiteral("查看全部分类"), parent) {}
 
 CategoriesCard::CategoriesCard(const QString &title, const QList<CategoryItem> &items, const QString &footerText, QWidget *parent)
-    : SidebarCard(title, parent)
+    : SidebarCard(title, parent), _footerText(footerText), _items(items)
 {
-    // sidebarConfig 默认分类上限5项、标签上限6项。
-    auto *list = new QWidget(this);
-    auto *rows = new QVBoxLayout(list);
-    rows->setContentsMargins(0, 0, 0, 0);
-    rows->setSpacing(2);
-    for (const auto &item : items.sliced(0, qMin(5, items.size())))
-        rows->addWidget(new SidebarButton(item.name, item.count, list));
     contentLayout->setSpacing(8);
-    contentLayout->addWidget(list);
-    if (items.size() > 5)
-        contentLayout->addWidget(new SidebarIndexButton(footerText, this));
+    rebuild();
 }
 
-TagsCard::TagsCard(const QStringList &tags, QWidget *parent)
-    : SidebarCard(QStringLiteral("标签"), parent)
+void CategoriesCard::setItems(const QList<CategoryItem> &items)
+{
+    if (_items == items)
+        return;
+    _items = items;
+    rebuild();
+}
+
+void CategoriesCard::rebuild()
+{
+    clearLayout(contentLayout);
+    contentLayout->setSpacing(8);
+    // sidebarConfig 默认分类上限5项、标签上限6项。
+    if (!_items.isEmpty())
+    {
+        auto *list = new QWidget(this);
+        auto *rows = new QVBoxLayout(list);
+        rows->setContentsMargins(0, 0, 0, 0);
+        rows->setSpacing(2);
+        const int visible = qMin(5, _items.size());
+        for (int index = 0; index < visible; ++index)
+        {
+            const CategoryItem item = _items.at(index);
+            auto *button = new SidebarButton(item.name, item.count, list);
+            connect(button, &QAbstractButton::clicked, this, [this, id = item.id] { emit itemActivated(id); });
+            rows->addWidget(button);
+        }
+        contentLayout->addWidget(list);
+    }
+    if (_items.size() > 5)
+    {
+        auto *footer = new SidebarIndexButton(_footerText, this);
+        connect(footer, &QAbstractButton::clicked, this, &CategoriesCard::viewAllRequested);
+        contentLayout->addWidget(footer);
+    }
+    setVisible(!_hideWhenEmpty || !_items.isEmpty());
+    updateGeometry();
+}
+
+bool TagItem::operator==(const TagItem &other) const
+{
+    return id == other.id && name == other.name;
+}
+
+TagsCard::TagsCard(const QList<TagItem> &tags, QWidget *parent)
+    : SidebarCard(QStringLiteral("标签"), parent), _tags(tags)
 {
     contentLayout->setSpacing(8);
-    contentLayout->addWidget(new TagWrap(tags.sliced(0, qMin(6, tags.size())), this));
-    if (tags.size() > 6)
-        contentLayout->addWidget(new SidebarIndexButton(QStringLiteral("查看全部标签"), this));
+    rebuild();
+}
+
+void TagsCard::setTags(const QList<TagItem> &tags)
+{
+    if (_tags == tags)
+        return;
+    _tags = tags;
+    rebuild();
+}
+
+QList<TagItem> TagsCard::tags() const
+{
+    return _tags;
+}
+
+void TagsCard::rebuild()
+{
+    clearLayout(contentLayout);
+    contentLayout->setSpacing(8);
+    if (!_tags.isEmpty())
+    {
+        auto *wrap = new TagWrap(_tags.sliced(0, qMin(6, _tags.size())), this);
+        wrap->tagActivated = [this](const QString &tagId) { emit tagActivated(tagId); };
+        contentLayout->addWidget(wrap);
+    }
+    if (_tags.size() > 6)
+    {
+        auto *footer = new SidebarIndexButton(QStringLiteral("查看全部标签"), this);
+        connect(footer, &QAbstractButton::clicked, this, &TagsCard::viewAllRequested);
+        contentLayout->addWidget(footer);
+    }
+    updateGeometry();
 }

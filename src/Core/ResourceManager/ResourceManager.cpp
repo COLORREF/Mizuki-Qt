@@ -9,6 +9,7 @@
 #include <QGuiApplication>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QTimer>
 
 #include "Core/ResourcePath.h"
 
@@ -21,6 +22,161 @@ ResourceManager &ResourceManager::manager()
 ResourceManager::ResourceManager(QObject *parent) :
     QObject(parent),
     m_networkManager(new QNetworkAccessManager(this)) {}
+
+// ── 通用图片请求 ──
+// 队列只做并发上限控制：同时最多 kMaxParallelImages 个下载，其余排队。
+// 每个任务有独立截止时间；上下文销毁、取消、超时都会释放槽位并推动队列，
+// 因此 4 个卡住的下载不会永久堵住后续请求。
+quint64 ResourceManager::requestImage(const QUrl &url, QObject *context, ImageCallback callback)
+{
+    if (!url.isValid() || context == nullptr || !callback)
+        return 0;
+    const quint64 requestId = ++m_nextImageRequestId;
+    m_imageTasks.insert(requestId, ImageTask{url, context, std::move(callback), nullptr});
+    m_pendingImageIds.append(requestId);
+    pumpImageQueue();
+    return requestId;
+}
+
+int ResourceManager::imageTimeoutMs() const
+{
+    return m_imageTimeoutMs;
+}
+
+void ResourceManager::setImageTimeoutMs(int milliseconds)
+{
+    m_imageTimeoutMs = qMax(1, milliseconds);
+}
+
+void ResourceManager::cancelImage(quint64 requestId)
+{
+    if (requestId == 0)
+        return;
+    m_pendingImageIds.removeAll(requestId);
+    if (const auto it = m_imageTasks.find(requestId); it != m_imageTasks.end())
+    {
+        stopImageDeadline(it.value());
+        m_imageTasks.erase(it);
+    }
+    if (auto reply = m_activeImageReplies.take(requestId))
+    {
+        // abort 可能同步触发 finished，此时任务已从映射移除，回调不会触发
+        reply->abort();
+        reply->deleteLater();
+    }
+    pumpImageQueue();
+}
+
+void ResourceManager::pumpImageQueue()
+{
+    while (m_activeImageReplies.size() < kMaxParallelImages && !m_pendingImageIds.isEmpty())
+        startImageTask(m_pendingImageIds.takeFirst());
+}
+
+void ResourceManager::startImageTask(quint64 requestId)
+{
+    const auto it = m_imageTasks.find(requestId);
+    if (it == m_imageTasks.end())
+        return;
+
+    // 排队期间上下文已销毁：直接丢弃，不占用并发槽位
+    if (it->context.isNull())
+    {
+        m_imageTasks.erase(it);
+        return;
+    }
+
+    // 带版本参数的资源 URL 变更即代表字节变更，必须从网络取新内容；
+    // 普通图片（如 Banner）沿用常规缓存策略，避免每次刷新都重复下载。
+    QNetworkRequest request(it->url);
+    if (it->url.hasQuery())
+        request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
+                             QNetworkRequest::AlwaysNetwork);
+    auto *reply = m_networkManager->get(request);
+    m_activeImageReplies.insert(requestId, reply);
+
+    auto *deadline = new QTimer(this);
+    deadline->setSingleShot(true);
+    connect(deadline, &QTimer::timeout, this, [this, requestId] { expireImageTask(requestId); });
+    deadline->start(m_imageTimeoutMs);
+    it->deadline = deadline;
+
+    connect(it->context.data(), &QObject::destroyed, this,
+            [this, requestId] { cancelImage(requestId); });
+    connect(reply, &QNetworkReply::finished, this, [this, requestId, reply] {
+        finishImageTask(requestId, reply);
+    });
+}
+
+void ResourceManager::stopImageDeadline(const ImageTask &task)
+{
+    if (task.deadline)
+    {
+        task.deadline->stop();
+        task.deadline->deleteLater();
+    }
+}
+
+void ResourceManager::deliverImageResult(const ImageTask &task, const ImageResult &result)
+{
+    if (task.context.isNull())
+    {
+        qDebug() << "图片回调上下文已销毁，丢弃结果:" << task.url.toString();
+        return;
+    }
+    if (!result.error.isEmpty())
+        qWarning() << "图片请求失败:" << task.url.toString() << result.error;
+    task.callback(result);
+}
+
+void ResourceManager::finishImageTask(quint64 requestId, QNetworkReply *reply)
+{
+    m_activeImageReplies.remove(requestId);
+    const auto it = m_imageTasks.find(requestId);
+    if (it == m_imageTasks.end())
+    {
+        // 已取消或已超时：丢弃响应，回调不再触发
+        reply->deleteLater();
+        return;
+    }
+    const ImageTask task = it.value();
+    m_imageTasks.erase(it);
+    stopImageDeadline(task);
+
+    ImageResult result;
+    if (reply->error() == QNetworkReply::NoError)
+    {
+        if (!result.pixmap.loadFromData(reply->readAll()))
+            result.error = QStringLiteral("图片解码失败");
+    }
+    else
+    {
+        result.error = reply->errorString().isEmpty() ? QStringLiteral("图片下载失败")
+                                                      : reply->errorString();
+    }
+    reply->deleteLater();
+
+    deliverImageResult(task, result);
+    pumpImageQueue();
+}
+
+void ResourceManager::expireImageTask(quint64 requestId)
+{
+    const auto it = m_imageTasks.find(requestId);
+    if (it == m_imageTasks.end())
+        return;
+    const ImageTask task = it.value();
+    m_imageTasks.erase(it);
+    if (auto reply = m_activeImageReplies.take(requestId))
+    {
+        // 先摘除映射再 abort：abort 触发的 finished 不会二次回调
+        reply->abort();
+        reply->deleteLater();
+    }
+    stopImageDeadline(task);
+    deliverImageResult(task, ImageResult{QPixmap(), QStringLiteral("图片请求超时")});
+    pumpImageQueue();
+}
 
 // 异步加载字体 — 每个 URL 独立发起 HTTP 请求
 void ResourceManager::loadFonts()
@@ -147,57 +303,5 @@ void ResourceManager::loadNextBannerImage()
         const bool first = m_lastBannerUrl.isEmpty();
         m_lastBannerUrl = url;
         emit bannerImageReady(image, first, m_bannerUrls.size() > 1);
-    });
-}
-
-// ── 头像加载 ──
-void ResourceManager::loadAvatar()
-{
-    const auto url = ResourcePath::serverBase() + ResourcePath::Server::avatarUrl();
-    const auto *reply = m_networkManager->get(QNetworkRequest(QUrl(url)));
-    connect(reply, &QNetworkReply::finished, this, &ResourceManager::onAvatarReplyFinished);
-}
-
-void ResourceManager::onAvatarReplyFinished()
-{
-    auto *reply = qobject_cast<QNetworkReply *>(sender());
-
-    QPixmap pixmap;
-    if (reply->error() == QNetworkReply::NoError)
-        pixmap.loadFromData(reply->readAll());
-    else
-        qWarning() << "加载头像失败:" << reply->errorString();
-
-    reply->deleteLater();
-
-    if (!pixmap.isNull())
-        emit avatarReady(pixmap);
-}
-
-// TODO: 正式文章数据接入后改由文章资源地址驱动。
-void ResourceManager::loadDemoPostCover()
-{
-    auto *reply = m_networkManager->get(QNetworkRequest(QUrl(ResourcePath::serverBase() + "api/demo/post-cover")));
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        QPixmap cover;
-        if (reply->error() == QNetworkReply::NoError)
-            cover.loadFromData(reply->readAll());
-        if (!cover.isNull()) emit demoPostCoverReady(cover);
-        else qWarning() << "测试文章封面加载失败:" << reply->errorString();
-        reply->deleteLater();
-    });
-}
-
-// TODO: UI 原型临时入口，后续由曲目数据中的封面地址驱动。
-void ResourceManager::loadDemoMusicCover()
-{
-    auto *reply = m_networkManager->get(QNetworkRequest(QUrl(ResourcePath::serverBase() + "api/demo/music-cover")));
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
-        QPixmap cover;
-        if (reply->error() == QNetworkReply::NoError)
-            cover.loadFromData(reply->readAll());
-        if (!cover.isNull()) emit demoMusicCoverReady(cover);
-        else qWarning() << "测试音乐封面加载失败:" << reply->errorString();
-        reply->deleteLater();
     });
 }

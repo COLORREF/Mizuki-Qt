@@ -2,15 +2,18 @@
 #include "Widgets/MizukiCard/MizukiCard.h"
 #include "ImageProcessing/ImageRenderCache.h"
 #include <QStringList>
+#include <QUrl>
 
 struct PostCardData
 {
+    QString id; // 稳定文章 id，用于卡片身份与封面回调校验
     QString title;
     QString date;
     QString category;
     QString wordCount;
     QString description;
     QStringList tags;
+    QUrl coverUrl; // 由页面层请求图片，卡片自身不发起网络
     bool pinned = false;
     bool encrypted = false;
     bool hasCover = false;
@@ -21,8 +24,13 @@ class PostCard : public MizukiCard
     Q_OBJECT
 public:
     explicit PostCard(const PostCardData &data, QWidget *parent = nullptr);
+    // 批量替换卡片数据；身份或封面可用性变化时清空旧封面，避免串图。
+    void setData(const PostCardData &data);
+    const PostCardData &data() const { return _data; }
     void setCover(const QPixmap &cover);
+    void clearCover();
     void setCompact(bool compact);
+    bool isCompact() const { return _compact; }
     int heightForWidth(int width) const override;
     QSize sizeHint() const override;
 protected:

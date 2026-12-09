@@ -47,9 +47,24 @@ private:
 }
 
 SiteStatsCard::SiteStatsCard(const QList<SiteStatsItem> &items, QWidget *parent)
-    : SidebarCard(QStringLiteral("站点统计"), parent)
+    : SidebarCard(QStringLiteral("站点统计"), parent), _items(items)
 {
+    rebuild();
+}
+
+void SiteStatsCard::setItems(const QList<SiteStatsItem> &items)
+{
+    if (_items == items)
+        return;
+    _items = items;
+    rebuild();
+}
+
+void SiteStatsCard::rebuild()
+{
+    clearContent();
     contentLayout->setSpacing(8);
-    for (const auto &item : items)
+    for (const auto &item : _items)
         contentLayout->addWidget(new StatsRow(item, this));
+    updateGeometry();
 }

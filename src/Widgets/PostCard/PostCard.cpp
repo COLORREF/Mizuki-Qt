@@ -185,9 +185,24 @@ void PostCard::setCompact(bool compact)
     updateLayout();
 }
 
+void PostCard::setData(const PostCardData &data)
+{
+    const bool identityChanged = data.id != _data.id;
+    const bool coverLost = _data.hasCover && (!data.hasCover || data.coverUrl != _data.coverUrl);
+    _data = data;
+    if (identityChanged || coverLost) clearCover();
+    updateLayout();
+}
+
 void PostCard::setCover(const QPixmap &cover)
 {
     _cover.setSource(cover.toImage());
+    updateLayout();
+}
+
+void PostCard::clearCover()
+{
+    _cover.setSource(QImage());
     updateLayout();
 }
 

@@ -1,7 +1,7 @@
 #pragma once
 #include "Widgets/SidebarCards/SidebarCards.h"
 
-// 系列与分类共用「名称 + 数量徽标」列表样式。
+// 系列与分类共用「名称 + 数量徽标」列表样式；无系列时整卡隐藏。
 class SeriesCard : public CategoriesCard
 {
 public:

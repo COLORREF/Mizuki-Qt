@@ -134,7 +134,7 @@ protected:
 };
 }
 
-CategoryBar::CategoryBar(const QList<CategoryItem> &categories, QWidget *parent)
+CategoryBar::CategoryBar(QWidget *parent)
     : MizukiCard(parent)
 {
     setBorderVisible(false);
@@ -143,27 +143,79 @@ CategoryBar::CategoryBar(const QList<CategoryItem> &categories, QWidget *parent)
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(8, 8, 8, 8);
     row->setSpacing(8);
-    auto *group = new QButtonGroup(this);
+    _group = new QButtonGroup(this);
     auto *home = new CategoryPill(QStringLiteral("首页"), -1, true, this);
     auto *archive = new CategoryPill(QStringLiteral("归档"), -1, false, this);
-    group->addButton(home);
-    group->addButton(archive);
+    _homeButton = home;
+    _group->addButton(home);
+    _group->addButton(archive);
     home->setChecked(true);
+    connect(home, &QAbstractButton::clicked, this, [this] {
+        _selectedId.clear();
+        emit homeRequested();
+    });
+    connect(archive, &QAbstractButton::clicked, this, [this] { emit archiveRequested(); });
     row->addWidget(home);
     row->addWidget(archive);
     auto *scroller = new CategoryScroller(this);
-    auto *list = new QWidget(scroller);
-    auto *items = new QHBoxLayout(list);
-    items->setContentsMargins(0, 0, 0, 0);
-    items->setSpacing(8);
-    items->setSizeConstraint(QLayout::SetMinimumSize);
-    for (const auto &category : categories) {
-        auto *pill = new CategoryPill(category.name, category.count, false, list);
-        group->addButton(pill);
-        items->addWidget(pill);
-    }
-    items->addStretch();
-    scroller->setWidget(list);
-    list->setAutoFillBackground(false);
+    _list = new QWidget(scroller);
+    _itemsLayout = new QHBoxLayout(_list);
+    _itemsLayout->setContentsMargins(0, 0, 0, 0);
+    _itemsLayout->setSpacing(8);
+    _itemsLayout->setSizeConstraint(QLayout::SetMinimumSize);
+    _itemsLayout->addStretch();
+    scroller->setWidget(_list);
+    _list->setAutoFillBackground(false);
     row->addWidget(scroller, 1);
+}
+
+void CategoryBar::setCategories(const QList<CategoryItem> &categories)
+{
+    clearCategoryPills();
+    // 末尾保留 stretch，分类项插在它前面
+    for (const auto &category : categories)
+    {
+        auto *pill = new CategoryPill(category.name, category.count, false, _list);
+        pill->setProperty("categoryId", category.id);
+        _group->addButton(pill);
+        _itemsLayout->insertWidget(_itemsLayout->count() - 1, pill);
+        _categoryPills.append(pill);
+        const QString categoryId = category.id;
+        connect(pill, &QAbstractButton::clicked, this, [this, categoryId] {
+            _selectedId = categoryId;
+            emit categorySelected(categoryId);
+        });
+    }
+    setSelectedCategory(_selectedId);
+}
+
+void CategoryBar::setSelectedCategory(const QString &categoryId)
+{
+    _selectedId = categoryId;
+    if (!categoryId.isEmpty())
+    {
+        for (auto *pill : _categoryPills)
+        {
+            if (pill->property("categoryId").toString() == categoryId)
+            {
+                pill->setChecked(true);
+                return;
+            }
+        }
+        // 分类已不存在：回落到首页/全部
+        _selectedId.clear();
+    }
+    _homeButton->setChecked(true);
+}
+
+void CategoryBar::clearCategoryPills()
+{
+    for (auto *pill : _categoryPills)
+    {
+        _group->removeButton(pill);
+        _itemsLayout->removeWidget(pill);
+        pill->hide();
+        pill->deleteLater();
+    }
+    _categoryPills.clear();
 }

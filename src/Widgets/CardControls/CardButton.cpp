@@ -1,6 +1,7 @@
 #include "CardButton.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/UiFont.h"
+#include <QEvent>
 #include <QPainter>
 
 CardButton::CardButton(SvgIcon::Kind icon, const QString &label, Style style, int size, QWidget *parent)
@@ -12,13 +13,37 @@ CardButton::CardButton(SvgIcon::Kind icon, const QString &label, Style style, in
     setFocusPolicy(Qt::StrongFocus);
     setFont(UiFont::make(12, QFont::Medium));
     if (style == Style::TonalText) {
-        setText(label);
-        setFixedSize(fontMetrics().horizontalAdvance(label) + 44, 32);
+        setFixedHeight(32);
+        QAbstractButton::setText(label);
+        updateTextMetrics();
     } else setFixedSize(size, size);
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&QWidget::update));
 }
 
 void CardButton::setIconKind(SvgIcon::Kind icon) { _icon = icon; update(); }
+
+void CardButton::setLabel(const QString &label)
+{
+    QAbstractButton::setText(label);
+    setAccessibleName(label);
+    setToolTip(label);
+    updateTextMetrics();
+}
+
+void CardButton::updateTextMetrics()
+{
+    if (_style != Style::TonalText)
+        return;
+    // 与 paintEvent 的内边距保持一致：左右各 12px、文本与图标间隔 4px、图标 16px。
+    setFixedWidth(fontMetrics().horizontalAdvance(text()) + 44);
+}
+
+void CardButton::changeEvent(QEvent *event)
+{
+    if (event->type() == QEvent::FontChange)
+        updateTextMetrics();
+    QAbstractButton::changeEvent(event);
+}
 void CardButton::enterEvent(QEnterEvent *event) { QAbstractButton::enterEvent(event); update(); }
 void CardButton::leaveEvent(QEvent *event) { QAbstractButton::leaveEvent(event); update(); }
 

@@ -59,6 +59,14 @@ include(GNUInstallDirs)                                                 # 引入
 
 qt_finalize_executable(Mizuki-Qt)                                      # Qt6 最终化 (MOC/UIC/RCC)，放在所有链接之后
 
+# ── 测试目标（可选，默认关闭；不参与 Release 包依赖） ─
+option(MIZUKI_BUILD_TESTS "构建 Qt Test 测试目标" OFF)
+if(MIZUKI_BUILD_TESTS)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
 # 构建后复制产物到 run/server/www（仅 WASM）
 if(EMSCRIPTEN)
     add_custom_command(TARGET Mizuki-Qt POST_BUILD

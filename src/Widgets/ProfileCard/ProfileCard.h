@@ -12,12 +12,15 @@ class AvatarButton;
 class QVBoxLayout;
 class QLabel;
 
+// 只展示页面传入的资料与头像；头像图片由页面层请求后注入。
 class ProfileCard : public QWidget
 {
     Q_OBJECT
 
 public:
     explicit ProfileCard(QWidget *parent);
+    void setProfile(const QString &name, const QString &bio);
+    void setAvatar(const QPixmap &avatar);
     void setCompact(bool compact);
 
 protected:
@@ -26,7 +29,9 @@ protected:
 
 private:
     void updateAvatarSize();
+    void applyBio();
     bool _compact = false;
+    QString _bioText;
     QVBoxLayout *_cardLayout;
     AvatarButton *_avatar;
     QLabel *_name;

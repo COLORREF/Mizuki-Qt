@@ -10,14 +10,10 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QLabel>
-#include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QVBoxLayout>
 #include <QResizeEvent>
 
 #include "Core/Paltette/Palette.h"
-#include "Core/ResourceManager/ResourceManager.h"
 #include "Core/Theme/ThemeModeController.h"
 
 constexpr int kCornerRadius = UiMetrics::CardRadius;
@@ -33,18 +29,12 @@ ProfileCard::ProfileCard(QWidget *parent) :
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     setAttribute(Qt::WA_TranslucentBackground, false);
     setAutoFillBackground(false);
+    _avatar->setObjectName(QStringLiteral("avatarButton"));
 
     constexpr int padding = UiMetrics::CardPadding;
     _cardLayout->setContentsMargins(padding, padding, padding, padding);
     _cardLayout->setSpacing(0);
     _cardLayout->addWidget(_avatar, 0, Qt::AlignHCenter);
-    QFile profile(":/Profiles/Profile.json");
-    if (profile.open(QIODevice::ReadOnly))
-    {
-        const auto config = QJsonDocument::fromJson(profile.readAll()).object();
-        _name->setText(config.value("name").toString());
-        _bio->setText(config.value("bio").toString());
-    }
     _name->setAlignment(Qt::AlignCenter);
     _bio->setAlignment(Qt::AlignCenter);
     _bio->setWordWrap(true);
@@ -70,20 +60,32 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _cardLayout->addSpacing(8);
     // Rich text supplies the CSS line-height without embedding colors in the text.
     _bio->setTextFormat(Qt::RichText);
-    _bio->setText(QStringLiteral("<p style='line-height:150%; margin:0'>%1</p>")
-                  .arg(_bio->text().toHtmlEscaped()));
     _cardLayout->addWidget(_bio);
     _cardLayout->addSpacing(12);
-
-    // 异步加载后端头像
-    connect(&ResourceManager::manager(), &ResourceManager::avatarReady, _avatar, &AvatarButton::setAvatarPixmap);
-    ResourceManager::manager().loadAvatar();
 
     // 色相 / 主题切换 → 重绘
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ProfileCard::update));
     connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, QOverload<>::of(&ProfileCard::update));
     connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::updateColors);
     updateColors();
+}
+
+void ProfileCard::setProfile(const QString &name, const QString &bio)
+{
+    _name->setText(name);
+    _bioText = bio;
+    applyBio();
+}
+
+void ProfileCard::setAvatar(const QPixmap &avatar)
+{
+    _avatar->setAvatarPixmap(avatar);
+}
+
+void ProfileCard::applyBio()
+{
+    _bio->setText(QStringLiteral("<p style='line-height:150%; margin:0'>%1</p>").arg(_bioText.toHtmlEscaped()));
+    updateGeometry();
 }
 
 // ── 绘制圆角卡片背景 + 边框（颜色直接从 Palette 获取） ──

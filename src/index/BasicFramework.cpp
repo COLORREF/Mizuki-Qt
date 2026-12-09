@@ -45,6 +45,16 @@ BasicFramework::BasicFramework(QWidget *parent) :
             requestBanner();
     });
     connect(&ResourceManager::manager(), &ResourceManager::allFontsLoaded, this, &BasicFramework::initMainUI);
+    // 首页数据到达后更新 Banner 标题与副标题；字体加载完成前也允许先写入文本。
+    connect(_content, &ContentWidget::homeTextChanged, this, [this](const QString &title, const QStringList &subtitles) {
+        if (!title.isEmpty())
+            _bannerTitle->setText(title);
+        if (!subtitles.isEmpty())
+        {
+            _typewriterLabel->setTexts(subtitles);
+            _typewriterLabel->start();
+        }
+    });
     ResourceManager::manager().loadFonts();
 }
 
@@ -125,6 +135,7 @@ void BasicFramework::initMainUI()
     applyLayout(SizeManager::manager()->metrics());
     _bannerReady = true;
     requestBanner();
+    _content->start();
 }
 
 void BasicFramework::requestBanner()

@@ -2,7 +2,6 @@
     <qresource prefix="/">
         <file>Profiles/Palette/ColorProfile.json</file>
         <file>Profiles/Palette/ShironeSchemes.json</file>
-        <file>Profiles/Profile.json</file>
         <file>icons/MaterialSymbols/article-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/forum-outline-rounded.svg</file>
         <file>icons/MaterialSymbols/folder-outline-rounded.svg</file>

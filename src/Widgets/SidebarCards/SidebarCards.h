@@ -17,29 +17,75 @@ class SidebarCard : public MizukiCard
 {
 public:
     explicit SidebarCard(const QString &title, QWidget *parent = nullptr);
+    void setTitle(const QString &title);
 protected:
     void paintEvent(QPaintEvent *event) override;
+    // 清空内容区控件（保留布局本身），供派生类整体重建内容。
+    void clearContent();
     QVBoxLayout *contentLayout;
 private:
     QString _title;
 };
 
+// 分类/系列项：id 为后端稳定标识，name 用于显示，count 为徽标计数。
 struct CategoryItem
 {
+    QString id;
     QString name;
-    int count;
+    int count = 0;
+
+    bool operator==(const CategoryItem &other) const
+    {
+        return id == other.id && name == other.name && count == other.count;
+    }
 };
 
+// 标签项：id 为后端稳定标识，name 用于显示；点击上报 id，不按名称反查。
+struct TagItem
+{
+    QString id;
+    QString name;
+
+    bool operator==(const TagItem &other) const;
+};
+
+// 名称 + 数量列表，分类与系列共用；内容按 setItems 整体重建。
 class CategoriesCard : public SidebarCard
 {
+    Q_OBJECT
 public:
     explicit CategoriesCard(const QList<CategoryItem> &items, QWidget *parent = nullptr);
+    void setItems(const QList<CategoryItem> &items);
+    const QList<CategoryItem> &items() const { return _items; }
+
+signals:
+    void itemActivated(const QString &itemId);
+    void viewAllRequested();
+
 protected:
     CategoriesCard(const QString &title, const QList<CategoryItem> &items, const QString &footerText, QWidget *parent);
+    void rebuild();
+    bool _hideWhenEmpty = false;
+
+private:
+    QString _footerText;
+    QList<CategoryItem> _items;
 };
 
+// 标签 chip 列表：最多展示 6 项，超出时显示“查看全部标签”。
 class TagsCard : public SidebarCard
 {
+    Q_OBJECT
 public:
-    explicit TagsCard(const QStringList &tags, QWidget *parent = nullptr);
+    explicit TagsCard(const QList<TagItem> &tags, QWidget *parent = nullptr);
+    void setTags(const QList<TagItem> &tags);
+    QList<TagItem> tags() const;
+
+signals:
+    void tagActivated(const QString &tagId);
+    void viewAllRequested();
+
+private:
+    void rebuild();
+    QList<TagItem> _tags;
 };
