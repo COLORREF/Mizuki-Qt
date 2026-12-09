@@ -1,7 +1,7 @@
-﻿//
+//
 // 断点截图工具（开发期辅助，非产品功能）
 //
-// 复用真实首页 Widget 与后端数据，在离屏/无头环境下按内容区真实视口宽度整页 grab() 出图，
+// 复用真实首页 Widget 与静态配置，在离屏/无头环境下按内容区真实视口宽度整页 grab() 出图，
 // 覆盖浅色/深色/自定义色相，以及加载中与后端失败两种状态。
 // 用法：capture_home <输出目录> [--loading]
 //   默认：等待数据就绪后按断点整页截图；需要 run/server 的 Django 服务在 localhost:8000 运行。
@@ -35,7 +35,7 @@ namespace
 {
     constexpr int kWindowHeight = 1100;
 
-    // 打印首页关键控件的内容，确认渲染的是后端数据而不是空态
+    // 打印首页关键控件的内容，确认渲染的是静态配置而不是空态
     // 用 dynamic_cast 收集控件，避免要求控件声明 Q_OBJECT
     template<typename T>
     QList<T *> collect(const QWidget &root)
@@ -69,7 +69,7 @@ namespace
         }
         if (const auto *calendar = collect<CalendarCard>(window).value(0))
             qInfo().noquote() << "日历月份:" << calendar->month().toString(QStringLiteral("yyyy-MM"))
-                              << "错误:" << calendar->hasError();
+                              ;
         if (const auto *music = collect<MusicPlayerCard>(window).value(0))
             qInfo().noquote() << "音乐:" << music->track().title << "/" << music->track().artist << "/"
                               << music->track().durationSeconds;
@@ -141,19 +141,8 @@ namespace
     }
 } // namespace
 
-int main(int argc, char *argv[])
+int captureHome(Widget &window, const QString &outputDir)
 {
-    QApplication app(argc, argv);
-
-    const QString outputDir = argc > 1 ? QString::fromLocal8Bit(argv[1])
-                                       : QStringLiteral("screenshots");
-    const bool loadingMode = argc > 2 && QString::fromLocal8Bit(argv[2]) == QStringLiteral("--loading");
-    const bool errorMode = argc > 2 && QString::fromLocal8Bit(argv[2]) == QStringLiteral("--error");
-    const bool calendarErrorMode =
-        argc > 2 && QString::fromLocal8Bit(argv[2]) == QStringLiteral("--calendar-error");
-    QDir().mkpath(outputDir);
-
-    Widget window;
     window.resize(1600, kWindowHeight);
     window.show();
 
@@ -165,36 +154,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (loadingMode)
-    {
-        // 配合故意变慢的后端：字体/UI 已就绪，首页数据仍在路上。
-        pumpEvents(1500);
-        capturePage(window, scroll, outputDir, QStringLiteral("state-loading"), 1280);
-        capturePage(window, scroll, outputDir, QStringLiteral("state-loading"), 375);
-        return 0;
-    }
-
-    if (errorMode)
-    {
-        // 后端不可用：等待首页与文章请求失败，截取错误提示与重试入口。
-        pumpEvents(6000);
-        reportContent(window);
-        capturePage(window, scroll, outputDir, QStringLiteral("state-error"), 1280);
-        capturePage(window, scroll, outputDir, QStringLiteral("state-error"), 375);
-        return 0;
-    }
-
-    if (calendarErrorMode)
-    {
-        // 首页成功、日历失败：局部错误与独立重试入口。
-        pumpEvents(6000);
-        reportContent(window);
-        capturePage(window, scroll, outputDir, QStringLiteral("state-calendar-error"), 1280);
-        return 0;
-    }
-
-
-    // 等字体、首页数据、封面与 Banner 就绪
+    // 配置与字体已就绪；等待普通图片与 Banner。
     pumpEvents(7000);
     reportContent(window);
 
@@ -219,4 +179,16 @@ int main(int argc, char *argv[])
         capturePage(window, scroll, outputDir, QStringLiteral("home-hue200"), width);
 
     return 0;
+}
+
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    const QString outputDir = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("screenshots");
+    QDir().mkpath(outputDir);
+    Widget window;
+    window.show();
+    // 截图工具主动处理事件等待异步初始化，正式应用只运行 app.exec()。
+    pumpEvents(5000);
+    return captureHome(window, outputDir);
 }

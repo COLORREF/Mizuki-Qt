@@ -80,7 +80,7 @@ void Palette::setCustomColor(const int hue)
 void Palette::loadSchemes()
 {
     QFile config(ResourcePath::Local::ColorProfile);
-    QFile table(":/Profiles/Palette/ShironeSchemes.json");
+    QFile table(ResourcePath::Local::ShironeSchemes);
     if (!config.open(QIODevice::ReadOnly) || !table.open(QIODevice::ReadOnly))
         qFatal("Palette: cannot open color resources");
     const auto root = QJsonDocument::fromJson(config.readAll()).object();

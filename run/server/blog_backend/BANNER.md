@@ -1,13 +1,20 @@
-# Banner 图片清单
+# 静态轮播图与字体
 
-GET /api/home/banner?viewport=desktop&theme=light
+配置文件直接放在 `run/server/www/`：
 
-viewport 支持 desktop/mobile，theme 支持 light/dark。响应只有 images 数组，每项只有 url。配置位于 banner_images.json，数组顺序就是播放顺序；无需连续编号或固定格式。修改配置后下一次请求立即生效。
+- `banner.json`：按 desktop/mobile、light/dark 分组，数组中的图片路径按顺序播放。
+- `fonts.json`：需要下载并注册的字体路径数组。
 
-示例图片来自 Qt 历史提交 2d34a65 的 Homepage 与 MobileBanner，各四张，1/2 分配浅色，3/4 分配深色。这是验证分组行为的示例分配，不代表上游原本就按主题划分。许可来源见 resource/MIZUKI-ASSETS.md。
+所有路径相对于配置文件所在目录，使用 `Images/...`、`font/...`，不要加开头的 `/`，以兼容 GitHub Pages 的项目子目录。
 
-Qt 启动、跨越1024px、主题切换时重新请求清单，不缓存场景清单。切组时取消旧请求并保留当前画面，新组第一张成功解码后立即显示，再预加载下一张。客户端使用两个图片槽位，旧图淡出结束后才复用该槽位。
+更新 JSON 和对应图片/字体后重新发布静态目录即可，无需重新编译 Qt。字体文件的内部字体族名称仍需与界面使用的 Outfit / Yozai Medium 匹配。
 
-客户端以6秒切换周期作为请求截止时间。到期时下一张未就绪，就取消请求、冻结当前图，并请求后续图片；两张图时重试另一张。等待期间每6秒继续尝试，成功后恢复轮播。失败地址保留在清单中，不维护失败记录。清单失败同样在下一周期重试。
+WASM 以入口页面所在目录（document.baseURI）为资源基址；桌面开发默认访问 http://localhost:8000/。可以使用 Django 或任意静态 HTTP 服务提供这些文件，不再提供 `/api/home/banner`。
 
-单图加载成功后静态显示，多图使用1.2秒淡入淡出；旧图淡出结束后复用槽位预加载。隐藏时暂停动画与切换计时，恢复显示后重新计时。图片完全依赖后端，首次加载失败保持空白，已有图片时保留当前画面。
+AppResources 在启动时下载并解析轮播清单。轮播控件在配置和字体就绪后创建，构造时自行取得地址表并选择分组；跨越1024px、切换主题时使用内存中的地址表，不重新下载清单，并保留现有双槽位与淡入淡出效果。按6秒周期预取和切换；图片未就绪时保留当前画面、继续下一张。BasicFramework 构造时调用 AppResources；后者委托 ResourceManager 并行下载十份首页配置、轮播清单与字体清单，再并行下载字体，解析配置、注册并应用字体后通知窗口统一创建轮播等首页界面。必需配置或字体失败时在窗口显示错误；轮播图仍在界面创建后按原逻辑异步加载。
+
+轮播控件自行调用 AppResources::requestImage 请求图片；AppResources 委托 ResourceManager 下载字节，在统一槽函数中解码，再通过 imageReady 信号交给轮播控件显示。BasicFramework 不参与图片请求或结果处理。
+
+示例图片来自 Qt 历史提交 2d34a65 的 Homepage 与 MobileBanner；许可来源见 resource/MIZUKI-ASSETS.md。
+
+首页其他区域也已改用独立静态 JSON；部署前运行 `python build_static.py`，见 `docs/static-home.md`。

@@ -5,43 +5,35 @@
 #ifndef MIZUKI_QT_RESOURCEPATH_H
 #define MIZUKI_QT_RESOURCEPATH_H
 
+#include "Defs.h"
+#include <QMetaEnum>
 #include <QString>
-#include <QStringList>
 #include <QUrl>
+
+#ifdef Q_OS_WASM
+#include <emscripten/val.h>
+#include <string>
+#endif
 
 // ============================================================
 // 资源路径统一声明
 //
-// 所有后端 URL、本地 qrc 资源路径均集中在此一处维护，
-// 新增 / 修改资源路径只需改此文件，无需在业务代码中搜索硬编码字符串。
+// 静态资源与本地 qrc 资源路径均集中在此一处维护，
+// 配置清单由脚本生成，其他资源路径在此维护，无需在业务代码中搜索硬编码字符串。
 // ============================================================
 
 namespace ResourcePath
 {
     // ─────────────────────────────────────────────
-    // 后端服务器相对路径（WASM 下浏览器自动解析 origin，Windows 下加 serverBase() 前缀）
+    // 站点相对路径（WASM 保留页面所在目录，支持 GitHub Pages 项目子路径）
     // ─────────────────────────────────────────────
     namespace Server
     {
-        // 字体
-        inline const QStringList Fonts = {
-            QStringLiteral("font/Shirone/Yozai-Medium.ttf"),
-            QStringLiteral("font/Shirone/Outfit-400.ttf"),
-            QStringLiteral("font/Shirone/Outfit-500.ttf"),
-            QStringLiteral("font/Shirone/Outfit-700.ttf"),
-        };
-
-        inline QString avatarUrl()
+        inline QString configPath(ConfigId id)
         {
-            return QStringLiteral("Images/Profile/avatar.webp");
+            const auto meta = QMetaEnum::fromType<ConfigId>();
+            return QString::fromLatin1(meta.valueToKey(static_cast<int>(id))) + QStringLiteral(".json");
         }
-
-        // 只读内容接口（v1），相对 serverBase() 解析
-        inline QString apiHome() { return QStringLiteral("api/v1/home"); }
-
-        inline QString apiPosts() { return QStringLiteral("api/v1/posts"); }
-
-        inline QString apiCalendar() { return QStringLiteral("api/v1/calendar"); }
     }
 
     // ─────────────────────────────────────────────
@@ -51,15 +43,20 @@ namespace ResourcePath
     {
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";
+        inline constexpr auto ShironeSchemes = ":/Profiles/Palette/ShironeSchemes.json";
     }
 
     // ─────────────────────────────────────────────
     // 平台基地址
     // ─────────────────────────────────────────────
-#ifdef Q_OS_WIN
-    inline QString serverBase() { return QStringLiteral("http://localhost:8000/"); }
+#ifdef Q_OS_WASM
+    inline QString serverBase()
+    {
+        const auto base = emscripten::val::global("document")["baseURI"].as<std::string>();
+        return QUrl(QString::fromStdString(base)).resolved(QUrl(QStringLiteral("."))).toString();
+    }
 #else
-    inline QString serverBase() { return QString(); }
+    inline QString serverBase() { return QStringLiteral("http://localhost:8000/"); }
 #endif
 
     // 相对路径统一经 QUrl::resolved 拼接：避免手工字符串拼接漏掉斜杠

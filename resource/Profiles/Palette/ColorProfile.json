@@ -88,8 +88,8 @@
       "dark": "#FFFFFF"
     },
     "BannerShadow": {
-      "light": "#00000080",
-      "dark": "#00000080"
+      "light": "#0000007A",
+      "dark": "#0000007A"
     }
   }
 }

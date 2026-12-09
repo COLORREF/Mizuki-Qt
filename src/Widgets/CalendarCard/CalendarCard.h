@@ -1,43 +1,27 @@
 #pragma once
+#include "Core/Home/HomeTypes.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include <QDate>
 #include <QList>
 #include <QSet>
 
 class CalendarView;
-class CardButton;
-class QLabel;
 
-// 文章日期由页面传入；切月只改变本地展示并发出 monthChanged，
-// 由页面决定是否请求该月数据。程序化 setMonth 不会发出信号。
+// 有文日期由部署前的 Python 脚本统计到 calendar.json，页面读取后传入。
+// 接收全部静态日历数据，内部切换月份并绘制日期标记，不统计文章。
 class CalendarCard : public SidebarCard
 {
     Q_OBJECT
-public:
+  public:
     explicit CalendarCard(QWidget *parent = nullptr);
 
+    void setData(const QVector<Home::CalendarDay> &days, const QDate &today);
     void setMonth(const QDate &month);
     void setPostDates(const QSet<QDate> &dates);
     void setDays(const QList<QDate> &days);
     void setToday(const QDate &today);
     QDate month() const;
 
-    // 错误行独立于日历网格：只切换提示与重试入口，不改变当前月份和日期高亮。
-    void setError(const QString &message);
-    void clearError();
-    bool hasError() const;
-
-signals:
-    void monthChanged(int year, int month);
-    void retryRequested();
-
-private:
-    void buildErrorRow();
-    void updateErrorColors();
-
+  private:
     CalendarView *_view;
-    QWidget *_errorRow = nullptr;
-    QLabel *_errorLabel = nullptr;
-    CardButton *_retryButton = nullptr;
-    bool _hasError = false; // 卡片可能被页面整体隐藏，不能用错误行可见性代替状态。
 };

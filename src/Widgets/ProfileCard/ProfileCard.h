@@ -5,31 +5,33 @@
 #ifndef MIZUKI_QT_PROFILECARD_H
 #define MIZUKI_QT_PROFILECARD_H
 
+#include <QPixmap>
+#include <QUrl>
 #include <QWidget>
-
 
 class AvatarButton;
 class QVBoxLayout;
 class QLabel;
 
-// 只展示页面传入的资料与头像；头像图片由页面层请求后注入。
+// 构造时从 AppResources 读取个人资料，自行请求头像并更新显示。
 class ProfileCard : public QWidget
 {
     Q_OBJECT
 
-public:
+  public:
     explicit ProfileCard(QWidget *parent);
     void setProfile(const QString &name, const QString &bio);
     void setAvatar(const QPixmap &avatar);
     void setCompact(bool compact);
 
-protected:
+  protected:
     void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
 
-private:
+  private:
     void updateAvatarSize();
     void applyBio();
+    QUrl _avatarUrl;
     bool _compact = false;
     QString _bioText;
     QVBoxLayout *_cardLayout;
@@ -38,9 +40,9 @@ private:
     QLabel *_bio;
     QWidget *_accent;
 
-private slots:
+  private slots:
     void updateColors();
+    void onImageReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 
-
-#endif //MIZUKI_QT_PROFILECARD_H
+#endif // MIZUKI_QT_PROFILECARD_H

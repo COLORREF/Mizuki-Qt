@@ -1,7 +1,6 @@
 #ifndef WIDGET_H
 #define WIDGET_H
 
-
 #include "index/BasicFramework.h"
 
 class SizeManager;
@@ -11,15 +10,13 @@ class Widget : public BasicFramework
 {
     Q_OBJECT
 
-public:
+  public:
     explicit Widget(QWidget *parent = nullptr);
 
     ~Widget() override;
 
-protected:
+  protected:
     void resizeEvent(QResizeEvent *event) override;
-
-
 };
 
 #endif // WIDGET_H

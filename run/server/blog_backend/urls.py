@@ -1,10 +1,10 @@
-﻿"""
+"""
 URL 路由配置
 """
 from django.urls import path, re_path
 from django.views.static import serve
 from pathlib import Path
-from . import api, views
+from . import views
 
 WASM_ROOT = Path(__file__).resolve().parent.parent / "www"
 
@@ -16,11 +16,6 @@ urlpatterns = [
     # 屏蔽浏览器安全探针请求，直接返回 204 No Content
     # 示例：GET /.well-known/traffic-advice
     re_path(r"^\.well-known/", views.well_known),
-
-    path("api/home/banner", views.banner_images),
-
-    # 只读内容接口：必须在静态文件兜底之前，未知 v1 路径也由 api 层返回 JSON
-    re_path(r"^api/v1/(?P<path>.*)$", api.v1),
 
     # 兜底静态文件托管：未被以上路由匹配的路径均从 www/ 目录提供静态文件
     # 示例：GET /Images/Homepage/1.jpg  →  返回 www/Images/Homepage/1.jpg

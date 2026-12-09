@@ -1,0 +1,22 @@
+{
+  "desktop": {
+    "light": [
+      "Images/Banner/desktop/light/1.webp",
+      "Images/Banner/desktop/light/2.webp"
+    ],
+    "dark": [
+      "Images/Banner/desktop/dark/3.webp",
+      "Images/Banner/desktop/dark/4.webp"
+    ]
+  },
+  "mobile": {
+    "light": [
+      "Images/Banner/mobile/light/1.webp",
+      "Images/Banner/mobile/light/2.webp"
+    ],
+    "dark": [
+      "Images/Banner/mobile/dark/3.webp",
+      "Images/Banner/mobile/dark/4.webp"
+    ]
+  }
+}

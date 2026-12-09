@@ -1,30 +1,27 @@
-#include "Core/UiFont.h"
 #include "Core/SizeManager/UiMetrics.h"
+#include "Core/UiFont.h"
 //
 // Created by TX on 2026/6/23.
 //
 
-#include "ProfileCard.h"
 #include "AvatarButton.h"
+#include "Core/AppResources/AppResources.h"
+#include "ProfileCard.h"
 
+#include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
-#include <QLabel>
-#include <QVBoxLayout>
 #include <QResizeEvent>
+#include <QVBoxLayout>
 
 #include "Core/Paltette/Palette.h"
 #include "Core/Theme/ThemeModeController.h"
 
 constexpr int kCornerRadius = UiMetrics::CardRadius;
 
-ProfileCard::ProfileCard(QWidget *parent) :
-    QWidget(parent),
-    _cardLayout(new QVBoxLayout(this)),
-    _avatar(new AvatarButton(this)),
-    _name(new QLabel(this)),
-    _bio(new QLabel(this)),
-    _accent(new QWidget(this))
+ProfileCard::ProfileCard(QWidget *parent)
+    : QWidget(parent), _cardLayout(new QVBoxLayout(this)), _avatar(new AvatarButton(this)),
+      _name(new QLabel(this)), _bio(new QLabel(this)), _accent(new QWidget(this))
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     setAttribute(Qt::WA_TranslucentBackground, false);
@@ -40,11 +37,11 @@ ProfileCard::ProfileCard(QWidget *parent) :
     _bio->setWordWrap(true);
     // Shirone title-large (22/28), body-medium (14/21). Component-local typography.
     QFont bioFont = UiFont::make(14);
-    bioFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
+    bioFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
     bioFont.setPixelSize(14);
     _bio->setFont(bioFont);
     QFont nameFont = UiFont::make(22, QFont::Bold);
-    nameFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
+    nameFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai")});
     nameFont.setBold(true);
     nameFont.setPixelSize(22);
     _name->setFont(nameFont);
@@ -65,9 +62,25 @@ ProfileCard::ProfileCard(QWidget *parent) :
 
     // 色相 / 主题切换 → 重绘
     connect(&Palette::instance(), &Palette::appColorChange, this, QOverload<>::of(&ProfileCard::update));
-    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, QOverload<>::of(&ProfileCard::update));
+    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,
+            QOverload<>::of(&ProfileCard::update));
     connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::updateColors);
     updateColors();
+    auto &resources = AppResources::instance();
+    connect(&resources, &AppResources::imageReady, this, &ProfileCard::onImageReady);
+    const auto &profile = resources.home().profile;
+    setProfile(profile.name, profile.bio);
+    if (!profile.avatarUrl.isEmpty())
+    {
+        _avatarUrl = resources.resourceUrl(QUrl(profile.avatarUrl));
+        resources.requestImage(_avatarUrl, this);
+    }
+}
+
+void ProfileCard::onImageReady(QObject *requester, const QUrl &url, const QPixmap &image)
+{
+    if (requester == this && url == _avatarUrl)
+        setAvatar(image);
 }
 
 void ProfileCard::setProfile(const QString &name, const QString &bio)
@@ -84,7 +97,8 @@ void ProfileCard::setAvatar(const QPixmap &avatar)
 
 void ProfileCard::applyBio()
 {
-    _bio->setText(QStringLiteral("<p style='line-height:150%; margin:0'>%1</p>").arg(_bioText.toHtmlEscaped()));
+    _bio->setText(
+        QStringLiteral("<p style='line-height:150%; margin:0'>%1</p>").arg(_bioText.toHtmlEscaped()));
     updateGeometry();
 }
 
@@ -102,8 +116,6 @@ void ProfileCard::paintEvent(QPaintEvent *event)
     QPainterPath bgPath;
     bgPath.addRoundedRect(r, kCornerRadius, kCornerRadius);
     painter.fillPath(bgPath, Palette::instance()[ColorRole::CardBg]);
-
-
 }
 
 void ProfileCard::updateColors()
@@ -116,14 +128,15 @@ void ProfileCard::updateColors()
     bioPalette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
     _bio->setPalette(bioPalette);
     _accent->setStyleSheet(QStringLiteral("background-color:%1; border-radius:2px;")
-        .arg(Palette::instance()[ColorRole::Primary].name()));
+                               .arg(Palette::instance()[ColorRole::Primary].name()));
 
     update();
 }
 
 void ProfileCard::setCompact(bool compact)
 {
-    if (_compact == compact) return;
+    if (_compact == compact)
+        return;
     _compact = compact;
     _cardLayout->setContentsMargins(UiMetrics::CardPadding, compact ? 16 : UiMetrics::CardPadding,
                                     UiMetrics::CardPadding, UiMetrics::CardPadding);

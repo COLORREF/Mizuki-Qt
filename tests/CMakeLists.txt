@@ -5,9 +5,7 @@
 set(TEST_SOURCES
         ${PROJECT_SOURCE_DIR}/tests/tst_home.cpp
 
-        ${PROJECT_SOURCE_DIR}/src/Core/Home/HomeTypes.cpp
-        ${PROJECT_SOURCE_DIR}/src/Core/Home/HomeApiClient.cpp
-        ${PROJECT_SOURCE_DIR}/src/Core/Home/HomeController.cpp
+        ${PROJECT_SOURCE_DIR}/src/Core/AppResources/AppResources.cpp
 
         ${PROJECT_SOURCE_DIR}/src/Core/Defs.h
         ${PROJECT_SOURCE_DIR}/src/Core/Paltette/Palette.cpp
@@ -16,6 +14,15 @@ set(TEST_SOURCES
         ${PROJECT_SOURCE_DIR}/src/Core/SizeManager/SizeManager.cpp
         ${PROJECT_SOURCE_DIR}/src/Core/ResourceManager/ResourceManager.cpp
         ${PROJECT_SOURCE_DIR}/src/index/ContentWidget.cpp
+        ${PROJECT_SOURCE_DIR}/src/index/BasicFramework.cpp
+        ${PROJECT_SOURCE_DIR}/src/widget.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/ScrollArea/ScrollArea.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/ScrollArea/ScrollAreaStyle.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/ScrollBar/ScrollBar.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/ScrollBar/ScrollBarStyle.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/BannerCarouselWidget/BannerCarouselWidget.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/TypewriterLabel/TypewriterLabel.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/WaveWidget/WaveWidget.cpp
         ${PROJECT_SOURCE_DIR}/src/Widgets/ProfileCard/ProfileCard.cpp
         ${PROJECT_SOURCE_DIR}/src/Widgets/ProfileCard/AvatarButton.cpp
 
@@ -35,7 +42,7 @@ set(TEST_SOURCES
         ${PROJECT_SOURCE_DIR}/src/Widgets/SiteStatsCard/SiteStatsCard.cpp
 )
 
-# 网络行为测试：使用本地延迟 HTTP 服务验证图片队列截止时间、取消与 JSON 超时。
+# 网络行为测试：使用本地 HTTP 服务验证启动配置/字体顺序与图片异步回调。
 set(NETWORK_TEST_SOURCES ${TEST_SOURCES})
 list(REMOVE_ITEM NETWORK_TEST_SOURCES ${PROJECT_SOURCE_DIR}/tests/tst_home.cpp)
 list(APPEND NETWORK_TEST_SOURCES ${PROJECT_SOURCE_DIR}/tests/tst_network.cpp)
@@ -56,7 +63,7 @@ add_test(NAME tst_home COMMAND tst_home -platform offscreen)
 add_test(NAME tst_network COMMAND tst_network -platform offscreen)
 
 # ── 断点截图工具（开发期辅助） ─────────────────────────
-# 复用真实首页源码（除 main.cpp）渲染离屏截图，需要后端在 localhost:8000 运行。
+# 复用真实首页源码（除 main.cpp）渲染离屏截图，需要静态服务在 localhost:8000 运行。
 option(MIZUKI_BUILD_CAPTURE_TOOL "构建断点截图工具" OFF)
 if(MIZUKI_BUILD_CAPTURE_TOOL)
     file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS

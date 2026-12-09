@@ -1,14 +1,18 @@
 #include "BannerCarouselWidget.h"
+#include "Core/AppResources/AppResources.h"
+#include "Core/SizeManager/SizeManager.h"
+#include "Core/Theme/ThemeModeController.h"
 #include <QEvent>
+#include <QNetworkReply>
 #include <QPainter>
 
 namespace
 {
-    constexpr int IntervalMs = 6000; // 切换间隔
-    constexpr int FadeDurationMs = 1200; // 渐变时长
-    constexpr qreal ZoomStart = 1.03; // 起始放大倍率
-    constexpr qreal ZoomEnd = 1.13; // 结束放大倍率
-}
+constexpr int IntervalMs = 6000;     // 切换间隔
+constexpr int FadeDurationMs = 1200; // 渐变时长
+constexpr qreal ZoomStart = 1.03;    // 起始放大倍率
+constexpr qreal ZoomEnd = 1.13;      // 结束放大倍率
+} // namespace
 
 BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) : QWidget(parent)
 {
@@ -28,9 +32,76 @@ BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) : QWidget(parent)
     connect(&_fade, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
     connect(&_fade, &QVariantAnimation::finished, this, [this] {
         _previous = -1;
-        emit nextImageNeeded();
+        requestNextImage();
         update();
     });
+    connect(&AppResources::instance(), &AppResources::imageReady, this, &BannerCarouselWidget::onImageReady);
+    connect(&AppResources::instance(), &AppResources::ready, this, &BannerCarouselWidget::updateSources);
+    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this,
+            &BannerCarouselWidget::updateSources);
+    connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this,
+            &BannerCarouselWidget::updateSources);
+    if (AppResources::instance().isReady())
+        updateSources();
+}
+
+BannerCarouselWidget::~BannerCarouselWidget()
+{
+    cancelRequest();
+}
+
+void BannerCarouselWidget::cancelRequest()
+{
+    const auto reply = _reply;
+    _reply = nullptr;
+    _requestedUrl.clear();
+    if (reply)
+        reply->abort();
+}
+
+void BannerCarouselWidget::updateSources()
+{
+    auto &resources = AppResources::instance();
+    if (!resources.isReady())
+        return;
+    const auto &urls = resources.bannerImages(SizeManager::manager()->metrics().stacked,
+                                              ThemeModeController::controller().isAppDark());
+    if (_urls == urls)
+        return;
+    cancelRequest();
+    _urls = urls;
+    _lastUrl.clear();
+    _nextIndex = 0;
+    if (_urls.isEmpty())
+    {
+        stopPlayback();
+        return;
+    }
+    beginLoading();
+    requestNextImage();
+}
+
+void BannerCarouselWidget::requestNextImage()
+{
+    cancelRequest();
+    if (_urls.isEmpty() || (_urls.size() == 1 && _urls.first() == _lastUrl))
+        return;
+    if (_urls[_nextIndex] == _lastUrl)
+        _nextIndex = (_nextIndex + 1) % _urls.size();
+    const auto url = _urls[_nextIndex];
+    _nextIndex = (_nextIndex + 1) % _urls.size();
+    _requestedUrl = url;
+    _reply = AppResources::instance().requestImage(url, this, 0);
+}
+
+void BannerCarouselWidget::onImageReady(QObject *requester, const QUrl &url, const QPixmap &image)
+{
+    if (requester != this || url != _requestedUrl)
+        return;
+    _reply = nullptr;
+    const bool first = _lastUrl.isEmpty();
+    _lastUrl = url;
+    setImage(image, first, _urls.size() > 1);
 }
 
 void BannerCarouselWidget::beginLoading()
@@ -65,7 +136,7 @@ void BannerCarouselWidget::setImage(const QPixmap &image, bool first, bool hasMo
         rebuildCaches();
         updatePlayback();
         if (_hasMore)
-            emit nextImageNeeded();
+            requestNextImage();
         return;
     }
     _images[1 - _current].setSource(image.toImage());
@@ -92,7 +163,7 @@ void BannerCarouselWidget::advance()
         _waitingForNext = true;
         _zoom.stop();
         _interval.start();
-        emit nextImageNeeded();
+        requestNextImage();
         return;
     }
     _waitingForNext = false;
@@ -107,7 +178,7 @@ void BannerCarouselWidget::advance()
 
 void BannerCarouselWidget::rebuildCaches()
 {
-    for (auto &image: _images)
+    for (auto &image : _images)
         image.rebuild(size() * (_hasMore ? ZoomEnd : 1.0), devicePixelRatioF());
     update();
 }
@@ -116,7 +187,7 @@ void BannerCarouselWidget::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    for (int index: {_current, _previous})
+    for (int index : {_current, _previous})
     {
         if (index < 0 || index >= _images.size())
             continue;
@@ -124,14 +195,11 @@ void BannerCarouselWidget::paintEvent(QPaintEvent *)
         if (image.isNull())
             continue;
         painter.setOpacity(index == _previous ? _fade.currentValue().toReal() : 1.0);
-        const qreal scale = !_hasMore
-                                ? 1.0
-                                : index == _previous
-                                      ? _previousScale
-                                      : _zoom.currentValue().toReal();
+        const qreal scale = !_hasMore            ? 1.0
+                            : index == _previous ? _previousScale
+                                                 : _zoom.currentValue().toReal();
         const QSizeF drawn = QSizeF(size()) * scale;
-        const QRectF target(QPointF((width() - drawn.width()) / 2,
-                                    (height() - drawn.height()) / 2), drawn);
+        const QRectF target(QPointF((width() - drawn.width()) / 2, (height() - drawn.height()) / 2), drawn);
         painter.drawPixmap(target, image, QRectF(image.rect()));
     }
 }
@@ -159,7 +227,7 @@ void BannerCarouselWidget::hideEvent(QHideEvent *event)
     const bool interruptedFade = _previous >= 0;
     _previous = -1;
     if (interruptedFade && _hasMore)
-        emit nextImageNeeded();
+        requestNextImage();
 }
 
 void BannerCarouselWidget::showEvent(QShowEvent *event)

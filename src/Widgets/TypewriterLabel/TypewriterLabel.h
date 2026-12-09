@@ -4,7 +4,7 @@
 
 #ifndef GITHUBPAGE_TYPEWRITERLABEL_H
 #define GITHUBPAGE_TYPEWRITERLABEL_H
-#include <QLabel>
+#include "BannerTextLabel.h"
 #include <QStringList>
 #include <QTimer>
 
@@ -17,7 +17,7 @@
  *   - 按可用宽度预留最长文本高度，避免打字过程换行造成布局抖动
  *   - setTexts() 支持任意数量文本，单条文本打完即停不删除
  */
-class TypewriterLabel : public QLabel
+class TypewriterLabel : public BannerTextLabel
 {
     Q_OBJECT
 
@@ -35,16 +35,12 @@ public slots:
     void stop(); // 停止动画，保留当前显示
     void skip(); // 立即跳到下一条文本
 
-protected:
-    void resizeEvent(QResizeEvent *event) override;
-    void changeEvent(QEvent *event) override;
-
 private slots:
     void tick(); // QTimer 回调，驱动状态机
 
 
 private:
-    void updateTextHeight();
+    void updateTextHeight() override;
     enum class State { Type, Pause, Delete };
 
     QTimer _timer;

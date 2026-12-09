@@ -116,4 +116,28 @@ namespace ColorRoles
 
 using ColorRoles::ColorRole;
 
+// 配置枚举成员由 run/server/generate_config_catalog.py 更新。
+namespace ResourcePath::Server
+{
+Q_NAMESPACE
+
+enum class ConfigId
+{
+    announcement,
+    banner,
+    calendar,
+    categories,
+    fonts,
+    home_text,
+    music,
+    posts,
+    profile,
+    series,
+    stats,
+    tags,
+};
+
+Q_ENUM_NS(ConfigId)
+} // namespace ResourcePath::Server
+
 #endif //MIZUKI_QT_DEFS_H

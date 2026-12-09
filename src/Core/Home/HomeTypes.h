@@ -1,8 +1,8 @@
 //
-// 首页数据值类型与 JSON 解析边界
+// 首页数据类型
 //
-// 后端 JSON 只在这里被翻译成 Qt 类型：控件拿到的是结构化数据，
-// 不再接触 QJsonObject。null 语义用哨兵表达（-1 表示无字数，无效 QDateTime 表示无时间），
+// 首页的纯数据类型；JSON 解析由 AppResources 完成，控件接收结构化数据。
+// null 语义用哨兵表达（-1 表示无字数，无效 QDateTime 表示无时间），
 // 调用方无需层层判空。
 //
 
@@ -13,18 +13,11 @@
 #include <QDateTime>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVector>
 
 namespace Home
 {
-    // 请求频道：控制器按频道维护 generation 与加载状态
-    enum class Channel
-    {
-        Home,
-        Posts,
-        Calendar,
-    };
-
     struct TaxonomyItem
     {
         QString id;
@@ -48,35 +41,6 @@ namespace Home
         QString coverUrl; // 空表示无封面
     };
 
-    struct PostsQuery
-    {
-        int page = 1;
-        int pageSize = 10;
-        QString categoryId;
-        QString tagId;
-        QString seriesId;
-
-        bool hasFilter() const
-        {
-            return !categoryId.isEmpty() || !tagId.isEmpty() || !seriesId.isEmpty();
-        }
-
-        QString toQueryString() const;
-    };
-
-    struct PageResult
-    {
-        QString revision; // 响应所属内容版本，跨版本的分页不得拼接到一起
-        QVector<PostSummary> items;
-        int page = 1;
-        int pageSize = 10;
-        int total = 0;
-        bool hasMore = false;
-        QString categoryId;
-        QString tagId;
-        QString seriesId;
-    };
-
     struct Stats
     {
         int posts = 0;
@@ -86,7 +50,7 @@ namespace Home
         int series = 0;
         int words = 0;
         int runningDays = 0;
-        QDateTime lastActivity; // 无效表示 null
+        QString lastActivity; // 部署时生成的日期显示文本
     };
 
     struct HomeText
@@ -139,20 +103,9 @@ namespace Home
         int count = 0;
     };
 
-    struct CalendarData
-    {
-        QString revision; // 响应所属内容版本
-        QString month;    // YYYY-MM
-        QString timezone;
-        QDate today;
-        QVector<CalendarDay> days;
-
-        QDate monthDate() const; // 无效表示 month 字段不可解析
-    };
-
     struct HomeData
     {
-        QString revision;
+        QUrl resourceBase;
         QString timezone;
         QDate today;
         HomeText homeText;
@@ -164,28 +117,9 @@ namespace Home
         QVector<TaxonomyItem> tags;
         QVector<TaxonomyItem> series;
         Stats stats;
-        PageResult posts;
-
-        bool isValid() const { return !revision.isEmpty(); }
-
-        // 分类在目录中是否仍然存在（revision 变化后用于保留选中项）
-        bool hasCategory(const QString &id) const;
+        QVector<PostSummary> posts;
+        QVector<CalendarDay> calendarDays;
     };
-
-    // 解析 envelope（schema_version/revision/data）；失败时写 error 并返回 false
-    bool parseHome(const QByteArray &body, HomeData *data, QString *error);
-    bool parsePosts(const QByteArray &body, PageResult *page, QString *error);
-    bool parseCalendar(const QByteArray &body, CalendarData *calendar, QString *error);
-
-    // 解析错误信封 {error:{code,message,field}}；不是错误信封时返回 false
-    bool parseError(const QByteArray &body, QString *code, QString *message);
 } // namespace Home
 
-// 信号参数需要在跨线程/测试场景下可被 Qt 元对象系统识别。
-Q_DECLARE_METATYPE(Home::Channel)
-Q_DECLARE_METATYPE(Home::HomeData)
-Q_DECLARE_METATYPE(Home::PageResult)
-Q_DECLARE_METATYPE(Home::CalendarData)
-Q_DECLARE_METATYPE(QVector<Home::PostSummary>)
-
-#endif //MIZUKI_QT_HOMETYPES_H
+#endif // MIZUKI_QT_HOMETYPES_H

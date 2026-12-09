@@ -1,6 +1,7 @@
 #pragma once
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include <QPixmap>
+#include <QUrl>
 class QLabel;
 class CardButton;
 class TrackLabel;
@@ -11,22 +12,27 @@ struct MusicTrack
     QString title;
     QString artist;
     int durationSeconds = -1; // -1 表示时长未知
+    QUrl coverUrl;
 };
 
 // 只展示曲目元数据与本地交互状态，不加载音频。
 class MusicPlayerCard : public SidebarCard
 {
-public:
+    Q_OBJECT
+  public:
     explicit MusicPlayerCard(QWidget *parent = nullptr);
 
     // 整体替换当前曲目；空标题表示播放列表为空，控件进入不可用状态。
     void setTrack(const MusicTrack &track);
-    const MusicTrack &track() const { return _track; }
+    const MusicTrack &track() const
+    {
+        return _track;
+    }
     void setCover(const QPixmap &cover);
     void clearCover();
     void setVolumePercent(int percent);
 
-private:
+  private:
     void updateTimeLabel(int position);
     void updateEnabledState();
     void rebuildCover();
@@ -41,6 +47,10 @@ private:
     CardButton *_muteButton;
     QList<CardButton *> _controls;
     MusicTrack _track;
+    QUrl _coverUrl;
     QPixmap _coverSource;
     QLabel *_cover;
+
+  private slots:
+    void onImageReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };

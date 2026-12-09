@@ -1,0 +1,36 @@
+{
+  "enabled": true,
+  "default_track_id": "dazbee",
+  "default_volume": 0.7,
+  "default_mode": "sequence",
+  "tracks": [
+    {
+      "id": "dazbee",
+      "title": "口笛で愛は歌えない",
+      "artist": "Dazbee",
+      "duration_seconds": 241,
+      "cover_url": "/Images/Music/dazbee.webp"
+    },
+    {
+      "id": "hitori",
+      "title": "ひとり上手",
+      "artist": "Kaya",
+      "duration_seconds": 253,
+      "cover_url": "/Images/Music/hitori.webp"
+    },
+    {
+      "id": "xryx",
+      "title": "眩耀夜行",
+      "artist": "スリーズブーケ",
+      "duration_seconds": 245,
+      "cover_url": "/Images/Music/xryx.webp"
+    },
+    {
+      "id": "cl",
+      "title": "春雷の頃",
+      "artist": "22/7",
+      "duration_seconds": 242,
+      "cover_url": "/Images/Music/cl.webp"
+    }
+  ]
+}

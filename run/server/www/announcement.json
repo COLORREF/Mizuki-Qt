@@ -1,0 +1,10 @@
+{
+  "id": "welcome",
+  "enabled": true,
+  "title": "公告",
+  "text": "The only way to do great work is to love what you do",
+  "closable": true,
+  "action_label": "GitHub",
+  "action_url": "https://github.com",
+  "action_external": true
+}

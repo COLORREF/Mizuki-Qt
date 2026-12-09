@@ -27,7 +27,7 @@ private:
     QString _title;
 };
 
-// 分类/系列项：id 为后端稳定标识，name 用于显示，count 为徽标计数。
+// 分类/系列项：id 为生成脚本提供的稳定标识，name 用于显示，count 为徽标计数。
 struct CategoryItem
 {
     QString id;
@@ -40,7 +40,7 @@ struct CategoryItem
     }
 };
 
-// 标签项：id 为后端稳定标识，name 用于显示；点击上报 id，不按名称反查。
+// 标签项：id 为生成脚本提供的稳定标识，name 用于显示；点击上报 id，不按名称反查。
 struct TagItem
 {
     QString id;

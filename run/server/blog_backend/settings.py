@@ -56,7 +56,3 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-# 首页数据源: 内容原稿目录与静态资源根目录(公开图片由 /Images/... 提供)
-SHIRONE_CONTENT_ROOT = BASE_DIR / "content" / "shirone"
-SHIRONE_WWW_ROOT = BASE_DIR / "www"

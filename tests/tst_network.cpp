@@ -1,17 +1,13 @@
-//
-// 网络行为测试：真实本地 HTTP 服务，验证
-//  1) 普通图片请求有绝对截止时间，超时会释放 4 并发槽位；
-//  2) 排队任务在上下文销毁后不再启动，在途任务随上下文销毁取消；
-//  3) 图片失败会以错误形式通知调用方，而不是静默返回空图；
-//  4) JSON 请求的超时与取消语义；
-//  5) 真实在途请求（首页、已加载页面后的分类/月历）期间析构页面不崩溃；
-//  6) 同一路径媒体文件的内容变化通过版本参数端到端生效（R2-2）。
-//
-
+// 异步启动加载顺序、字体应用和普通图片的真实 HTTP 测试。
 #include <QAbstractButton>
 #include <QApplication>
 #include <QBuffer>
 #include <QImage>
+#include <QFile>
+#include <QFileInfo>
+#include <QDir>
+#include <QFontDatabase>
+#include "Core/ResourcePath.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -22,10 +18,24 @@
 #include <QTcpSocket>
 #include <QtTest>
 
-#include "Core/Home/HomeApiClient.h"
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourceManager/ResourceManager.h"
+#include "Core/AppResources/AppResources.h"
+#include "Core/Theme/ThemeModeController.h"
+#include "Widgets/TypewriterLabel/TypewriterLabel.h"
+#include "Core/SizeManager/ResponsiveLayout.h"
+#include "Core/SizeManager/SizeManager.h"
+#include "Widgets/BannerCarouselWidget/BannerCarouselWidget.h"
+#include <QTimer>
+#include <QPointer>
+#include <algorithm>
 #include "index/ContentWidget.h"
+#include "widget.h"
+#include "Widgets/PostCard/PostCard.h"
+#include "Widgets/ProfileCard/ProfileCard.h"
+#include "Widgets/SiteStatsCard/SiteStatsCard.h"
+#include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
+#include "Widgets/AnnouncementCard/AnnouncementCard.h"
 
 namespace
 {
@@ -40,76 +50,12 @@ QByteArray pngBytes(const QColor &color)
     return bytes;
 }
 
-// 最小可解析的首页响应：头像与音乐封面地址由调用方给出，便于验证版本参数。
-QByteArray homeJson(const QString &avatarUrl, const QString &coverUrl)
-{
-    const QJsonObject track{{"id", "track-1"},
-                            {"title", "曲目"},
-                            {"artist", "歌手"},
-                            {"duration_seconds", 241},
-                            {"cover_url", coverUrl}};
-    const QJsonObject music{{"enabled", true},
-                            {"default_track_id", "track-1"},
-                            {"default_volume", 0.7},
-                            {"default_mode", "sequence"},
-                            {"tracks", QJsonArray{track}}};
-    const QJsonObject profile{{"name", "Shirone"}, {"bio", "bio"}, {"avatar_url", avatarUrl}};
-    const QJsonObject stats{{"posts", 1},
-                            {"moments", 0},
-                            {"categories", 1},
-                            {"tags", 0},
-                            {"series", 0},
-                            {"words", 10},
-                            {"running_days", 5},
-                            {"last_activity", QJsonValue::Null}};
-    const QJsonObject category{{"id", "category-guides"}, {"name", "Guides"}, {"count", 1}};
-    const QJsonObject post{{"id", "post-1"},
-                           {"title", "Post"},
-                           {"published_at", "2026-08-20T00:00:00+08:00"},
-                           {"updated_at", QJsonValue::Null},
-                           {"description", "d"},
-                           {"category", QJsonObject{{"id", "category-guides"}, {"name", "Guides"}}},
-                           {"tags", QJsonArray{}},
-                           {"series_id", QJsonValue::Null},
-                           {"word_count", 10},
-                           {"pinned", false},
-                           {"encrypted", false},
-                           {"cover_url", QJsonValue::Null}};
-    const QJsonObject posts{{"items", QJsonArray{post}},
-                            {"page", 1},
-                            {"page_size", 10},
-                            {"total", 1},
-                            {"has_more", false},
-                            {"filters", QJsonObject{{"category_id", QJsonValue::Null},
-                                                    {"tag_id", QJsonValue::Null},
-                                                    {"series_id", QJsonValue::Null}}}};
-    const QJsonObject data{{"timezone", "Asia/Shanghai"},
-                           {"today", "2026-12-09"},
-                           {"home_text", QJsonObject{{"title", "Shirone"},
-                                                     {"subtitles", QJsonArray{"副标题"}}}},
-                           {"profile", profile},
-                           {"announcement", QJsonObject{{"id", "welcome"},
-                                                        {"enabled", false},
-                                                        {"title", "公告"},
-                                                        {"text", "t"},
-                                                        {"closable", true},
-                                                        {"action", QJsonValue::Null}}},
-                           {"music", music},
-                           {"categories", QJsonArray{category}},
-                           {"tags", QJsonArray{}},
-                           {"series", QJsonArray{}},
-                           {"stats", stats},
-                           {"posts", posts}};
-    const QJsonObject envelope{{"schema_version", 1}, {"revision", "rev-a"}, {"data", data}};
-    return QJsonDocument(envelope).toJson(QJsonDocument::Compact);
-}
-
-// 极简 HTTP 服务：/ok 立即返回 PNG，/fail 返回 500，注册过的路径返回 JSON 或图片，
-// 其余路径挂起不响应（模拟慢接口）。
+// 测试 HTTP 服务：提供配置、字体和图片；未注册路径返回404。
 class DelayedHttpServer : public QTcpServer
 {
 public:
     QHash<QByteArray, int> counts;
+    QStringList requests;
 
     int requestCount(const QByteArray &target) const { return counts.value(target); }
 
@@ -129,8 +75,15 @@ public:
     void setJsonRoute(const QByteArray &path, const QByteArray &body) { m_json.insert(path, body); }
 
     void setImageRoute(const QByteArray &path) { m_images.insert(path); }
+    void setDelay(const QByteArray &path, int ms) { m_delays[path] = ms; }
+    void holdRoute(const QByteArray &path) { m_heldPaths.insert(path); }
+    void releaseRoute(const QByteArray &path)
+    {
+        m_heldPaths.remove(path);
+        const auto held = m_held.take(path);
+        if (held.first) respond(held.first, "200 OK", "application/json", held.second);
+    }
 
-    int heldSocketCount() const { return m_held.size(); }
 
 protected:
     void incomingConnection(qintptr handle) override
@@ -147,6 +100,7 @@ protected:
             const int queryStart = target.indexOf('?');
             const QByteArray path = queryStart < 0 ? target : target.left(queryStart);
             ++counts[target];
+            requests.append(QString::fromUtf8(path));
             if (path == "/ok")
             {
                 respond(socket, "200 OK", "image/png", pngBytes(Qt::red));
@@ -157,18 +111,20 @@ protected:
             }
             else if (m_json.contains(path))
             {
-                respond(socket, "200 OK", "application/json", m_json.value(path));
+                if (m_heldPaths.contains(path)) m_held.insert(path, {socket, m_json.value(path)});
+                else respond(socket, "200 OK", "application/json", m_json.value(path));
             }
             else if (m_images.contains(path))
             {
-                // 同一路径不同版本参数返回不同字节，模拟文件被替换但 URL 路径不变。
-                const bool secondVersion = target.contains("v=b");
-                respond(socket, "200 OK", "image/png",
-                        pngBytes(secondVersion ? Qt::blue : Qt::red));
+                const bool blue = target.endsWith("?v=b") || path.contains("/dark/");
+                const auto body = pngBytes(blue ? Qt::blue : Qt::red);
+                QTimer::singleShot(m_delays.value(path), socket, [socket, body] {
+                    respond(socket, "200 OK", "image/png", body);
+                });
             }
             else
             {
-                m_held.append(socket); // 挂起：模拟慢图/慢接口
+                respond(socket, "404 Not Found", "text/plain", "missing");
             }
         });
         connect(socket, &QTcpSocket::disconnected, socket, &QTcpSocket::deleteLater);
@@ -188,216 +144,349 @@ private:
 
     QHash<QByteArray, QByteArray> m_json;
     QSet<QByteArray> m_images;
-    QList<QTcpSocket *> m_held;
+    QHash<QByteArray, int> m_delays;
+    QSet<QByteArray> m_heldPaths;
+    QHash<QByteArray, QPair<QPointer<QTcpSocket>, QByteArray>> m_held;
 };
 
-bool isReddish(const QColor &color) { return color.red() > 160 && color.blue() < 100; }
-
-bool isBluish(const QColor &color) { return color.blue() > 160 && color.red() < 100; }
 } // namespace
 
 class TestNetwork : public QObject
 {
     Q_OBJECT
-
 private slots:
+    void configPathsMatchPublishedFiles()
+    {
+        using ResourcePath::Server::ConfigId;
+        QCOMPARE(ResourcePath::Server::configPath(ConfigId::home_text), QStringLiteral("home_text.json"));
+        QCOMPARE(ResourcePath::Server::configPath(ConfigId::profile), QStringLiteral("profile.json"));
+        const auto meta = QMetaEnum::fromType<ConfigId>();
+        QStringList paths;
+        for (int i = 0; i < meta.keyCount(); ++i)
+            paths.append(ResourcePath::Server::configPath(static_cast<ConfigId>(meta.value(i))));
+        paths.sort();
+        const QDir root(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + "/../run/server/www");
+        QCOMPARE(paths, root.entryList({"*.json"}, QDir::Files, QDir::Name));
+    }
+
     void initTestCase()
     {
-        qRegisterMetaType<Home::Channel>("Home::Channel");
-        qRegisterMetaType<Home::HomeData>("Home::HomeData");
-        qRegisterMetaType<Home::PageResult>("Home::PageResult");
-        qRegisterMetaType<Home::CalendarData>("Home::CalendarData");
         QVERIFY(m_server.listen(QHostAddress::LocalHost, 0));
-        m_base = QStringLiteral("http://127.0.0.1:%1/").arg(m_server.serverPort());
-        ResourceManager::manager().setImageTimeoutMs(250);
-    }
-
-    void cleanupTestCase()
-    {
-        ResourceManager::manager().setImageTimeoutMs(8000);
-        m_server.close();
-    }
-
-    void imageTimeoutReleasesQueueSlot()
-    {
-        int timedOut = 0;
-        for (int i = 0; i < 4; ++i)
-        {
-            auto *context = new QObject(this);
-            ResourceManager::manager().requestImage(
-                QUrl(m_base + QStringLiteral("slow")), context,
-                [&timedOut](const ResourceManager::ImageResult &result) {
-                    if (!result.error.isEmpty())
-                        ++timedOut;
-                });
+        m_base = QStringLiteral("http://127.0.0.1:%1/blog/").arg(m_server.serverPort());
+        const QDir root(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + "/../run/server/www");
+        for (const auto &file : root.entryList({"*.json"}, QDir::Files)) {
+            QFile input(root.filePath(file));
+            QVERIFY(input.open(QIODevice::ReadOnly));
+            const auto bytes = input.readAll();
+            m_server.setJsonRoute(("/blog/" + file).toUtf8(), bytes);
+            m_server.setJsonRoute(("/broken/" + file).toUtf8(), bytes);
         }
-        QTRY_COMPARE_WITH_TIMEOUT(m_server.requestCount("/slow"), 4, 2000);
-
-        bool fifthSucceeded = false;
-        auto *fifthContext = new QObject(this);
-        ResourceManager::manager().requestImage(
-            QUrl(m_base + QStringLiteral("ok")), fifthContext,
-            [&fifthSucceeded](const ResourceManager::ImageResult &result) {
-                fifthSucceeded = result.error.isEmpty() && !result.pixmap.isNull();
-            });
-
-        // 只有 4 个慢请求超时释放槽位后，排队中的第 5 个才会开始并成功
-        QTRY_VERIFY_WITH_TIMEOUT(fifthSucceeded, 4000);
-        QTRY_COMPARE_WITH_TIMEOUT(timedOut, 4, 4000);
-    }
-
-    void queuedImageIsDroppedWhenContextDies()
-    {
-        for (int i = 0; i < 4; ++i)
-        {
-            auto *context = new QObject(this);
-            ResourceManager::manager().requestImage(QUrl(m_base + QStringLiteral("slow")),
-                                                    context, [](const ResourceManager::ImageResult &) {});
+        QFile fontsFile(root.filePath(ResourcePath::Server::configPath(ResourcePath::Server::ConfigId::fonts)));
+        QVERIFY(fontsFile.open(QIODevice::ReadOnly));
+        for (const auto &entry : QJsonDocument::fromJson(fontsFile.readAll()).array()) {
+            QFile font(root.filePath(entry.toString()));
+            QVERIFY(font.open(QIODevice::ReadOnly));
+            const auto path = ("/blog/" + entry.toString()).toUtf8();
+            m_fontPaths.append(path);
+            m_server.setJsonRoute(path, font.readAll());
         }
-
-        auto *queuedContext = new QObject(this);
-        ResourceManager::manager().requestImage(QUrl(m_base + QStringLiteral("queued")), queuedContext,
-                                                [](const ResourceManager::ImageResult &) {});
-        delete queuedContext;
-
-        QTest::qWait(600); // 大于图片超时：4 个慢请求已释放槽位并推动队列
-        QCOMPARE(m_server.requestCount("/queued"), 0); // 上下文已销毁的排队任务不会启动
-    }
-
-    void imageFailureIsReported()
-    {
-        QString error;
-        auto *context = new QObject(this);
-        ResourceManager::manager().requestImage(
-            QUrl(m_base + QStringLiteral("fail")), context,
-            [&error](const ResourceManager::ImageResult &result) { error = result.error; });
-        QTRY_VERIFY_WITH_TIMEOUT(!error.isEmpty(), 4000);
-    }
-
-    void homeApiReportsAbsoluteTimeout()
-    {
-        HomeApiClient api;
-        api.setBaseUrl(QUrl(m_base));
-        api.setTimeoutMs(300);
-        QSignalSpy failedSpy(&api, &HomeApiClient::requestFailed);
-        api.fetchHome();
-        QVERIFY(failedSpy.wait(4000));
-        const QString message = failedSpy.first().at(2).toString();
-        QVERIFY2(message.contains(QStringLiteral("超时")), qPrintable(message));
-        QCOMPARE(m_server.requestCount("/api/v1/home"), 1);
-    }
-
-    // R2-5：首页请求真实在途时析构页面，先确认本次请求到达，再销毁并保证不崩溃。
-    void contentWidgetSurvivesDestroyDuringInFlightHome()
-    {
-        m_server.resetCounts();
-        auto *api = new HomeApiClient;
-        api->setBaseUrl(QUrl(m_base));
-        api->setTimeoutMs(5000);
-        {
-            ContentWidget widget(api, nullptr);
-            widget.start();
-            QTRY_COMPARE_WITH_TIMEOUT(m_server.requestCount("/api/v1/home"), 1, 4000);
-            // 请求已被服务端接收并挂起（真正在途），此时销毁页面。
-            QVERIFY(m_server.heldSocketCount() > 0);
-        }
-        QTest::qWait(300);
-        // 走到这里说明析构与后续事件处理没有崩溃；页面销毁后不会再发起新请求。
-        QCOMPARE(m_server.requestCount("/api/v1/home"), 1);
-    }
-
-    // R2-5：页面已加载后，分类筛选与月历请求在途时析构页面。
-    void contentWidgetSurvivesDestroyDuringInFlightFeedRequests()
-    {
-        m_server.resetCounts();
-        m_server.setJsonRoute("/api/v1/home", homeJson(QStringLiteral("/Images/avatar.png?v=a"),
-                                                       QStringLiteral("/Images/Music/track.png?v=a")));
-        auto *api = new HomeApiClient;
-        api->setBaseUrl(QUrl(m_base));
-        api->setTimeoutMs(5000);
-        {
-            ContentWidget widget(api, nullptr);
-            widget.resize(1000, 800);
-            widget.show();
-            widget.start();
-            QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCountWithPrefix("/api/v1/calendar") == 1, 4000);
-
-            QAbstractButton *pill = nullptr;
-            const auto buttons = widget.findChildren<QAbstractButton *>();
-            for (QAbstractButton *button : buttons)
-            {
-                if (button->property("categoryId").toString() == QStringLiteral("category-guides"))
-                {
-                    pill = button;
-                    break;
-                }
+        QFile bannerFile(root.filePath(ResourcePath::Server::configPath(ResourcePath::Server::ConfigId::banner)));
+        QVERIFY(bannerFile.open(QIODevice::ReadOnly));
+        const auto groups = QJsonDocument::fromJson(bannerFile.readAll()).object();
+        for (const auto &group : groups)
+            for (const auto &list : group.toObject())
+                for (const auto &path : list.toArray())
+                    m_server.setImageRoute(("/blog/" + path.toString()).toUtf8());
+        const QStringList files = {"profile.json", "music.json", "posts.json"};
+        for (const auto &file : files) {
+            QFile input(root.filePath(file));
+            QVERIFY(input.open(QIODevice::ReadOnly));
+            const auto json = QJsonDocument::fromJson(input.readAll());
+            QList<QJsonObject> objects;
+            if (file == "posts.json")
+                for (const auto &value : json.array()) objects.append(value.toObject());
+            else if (file == "music.json")
+                for (const auto &value : json.object()["tracks"].toArray()) objects.append(value.toObject());
+            else objects.append(json.object());
+            for (const auto &object : objects) {
+                const auto path = QUrl(object[file == "profile.json" ? "avatar_url" : "cover_url"].toString()).path();
+                if (!path.isEmpty()) m_server.setImageRoute(("/blog/" + path).toUtf8());
             }
-            QVERIFY2(pill, "分类栏没有渲染出分类按钮");
-            pill->click();
-            QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCountWithPrefix("/api/v1/posts") == 1, 4000);
-            // 分类请求已在途挂起，此时销毁页面。
-            QVERIFY(m_server.heldSocketCount() > 0);
         }
-        QTest::qWait(300);
-        QCOMPARE(m_server.requestCountWithPrefix("/api/v1/posts"), 1);
     }
 
-    // R2-2：同一路径媒体文件被替换后，版本参数变化必须真正取到新字节。
-    void mediaVersionChangeReloadsAvatarAndMusicCover()
+    void invalidConfigDoesNotMarkResourcesReady()
+    {
+        auto &resources = AppResources::instance();
+        QSignalSpy ready(&resources, &AppResources::ready);
+        QSignalSpy failed(&resources, &AppResources::failed);
+        m_server.setJsonRoute("/broken/home_text.json", "not JSON");
+        resources.initialize(QUrl(m_base).resolved(QUrl("../broken/")));
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 2000);
+        QVERIFY(failed.first().first().toString().contains("home_text.json"));
+        QCOMPARE(ready.count(), 0);
+        QVERIFY(!resources.isReady());
+    }
+
+    void startupLoadsConfigsAndFontsBeforeWidgets()
+    {
+        m_server.requests.clear();
+        m_server.resetCounts();
+        m_server.holdRoute("/blog/home_text.json");
+        m_server.holdRoute(m_fontPaths.first());
+        auto &loader = AppResources::instance();
+        QSignalSpy ready(&loader, &AppResources::ready);
+        QSignalSpy failed(&loader, &AppResources::failed);
+        loader.initialize(QUrl(m_base));
+        Widget window; // 构造函数接入正在进行的加载，不提前创建首页卡片。
+        window.resize(1600, 1000);
+        window.show();
+        QVERIFY(!window.findChild<ContentWidget *>());
+        QVERIFY(!window.findChild<BannerCarouselWidget *>());
+        QCOMPARE(ready.count(), 0);
+        // 一份配置被服务端挂起，其他配置仍全部发出，证明不是串行链。
+        const auto configs = QMetaEnum::fromType<ResourcePath::Server::ConfigId>();
+        QTRY_COMPARE_WITH_TIMEOUT(m_server.requests.size(), configs.keyCount(), 3000);
+        QStringList expected;
+        for (int i = 0; i < configs.keyCount(); ++i)
+            expected.append("/blog/" + ResourcePath::Server::configPath(
+                static_cast<ResourcePath::Server::ConfigId>(configs.value(i))));
+        auto actual = m_server.requests;
+        std::sort(actual.begin(), actual.end());
+        std::sort(expected.begin(), expected.end());
+        QCOMPARE(actual, expected);
+        QCOMPARE(ready.count(), 0);
+        for (const auto &path : m_fontPaths) QCOMPARE(m_server.requestCount(path), 0);
+        m_server.releaseRoute("/blog/home_text.json");
+        // 第一份字体挂起时其余字体仍能发出，且 UI 必须继续等待。
+        for (const auto &path : m_fontPaths)
+            QTRY_COMPARE_WITH_TIMEOUT(m_server.requestCount(path), 1, 3000);
+        QCOMPARE(ready.count(), 0);
+        QVERIFY(!window.findChild<ContentWidget *>());
+        m_server.releaseRoute(m_fontPaths.first());
+        QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 1, 5000);
+        QCOMPARE(failed.count(), 0);
+        QVERIFY(window.findChild<ContentWidget *>());
+        QVERIFY(window.findChild<BannerCarouselWidget *>());
+        const auto &data = loader.home();
+        QCOMPARE(data.stats.posts, data.posts.size());
+        QVERIFY(!data.profile.name.isEmpty());
+        QVERIFY(!data.music.tracks.isEmpty());
+        QVERIFY(!data.calendarDays.isEmpty());
+        bool foundEncrypted = false;
+        for (const auto &post : data.posts) {
+            if (post.id == "encrypted-demo") {
+                foundEncrypted = true;
+                QCOMPARE(post.wordCount, -1);
+                QVERIFY(post.coverUrl.isEmpty());
+            }
+        }
+        QVERIFY(foundEncrypted);
+        QVERIFY(QFontDatabase::families().contains("Outfit"));
+        QCOMPARE(QApplication::font().families().first(), QStringLiteral("Outfit"));
+        const auto requestsBefore = m_server.requests.size();
+        ContentWidget page(data);
+        page.applyLayout(ResponsiveLayout::forWidth(1600));
+        page.resize(1600, 3000);
+        page.show();
+        int cards = 0;
+        for (auto *child : page.findChildren<QWidget *>()) {
+            if (dynamic_cast<PostCard *>(child)) ++cards;
+            if (auto *stats = dynamic_cast<SiteStatsCard *>(child))
+                QCOMPARE(stats->items().first().value.toInt(), data.stats.posts);
+        }
+        QCOMPARE(cards, qMin(10, int(data.posts.size())));
+        // 构造页面只读取普通图片，不再请求配置。
+        for (const auto &request : m_server.requests.mid(requestsBefore)) QVERIFY(!request.endsWith(".json"));
+        QVERIFY(page.grab().save("static-home-preview.png"));
+    }
+
+    void readyResourcesAreSharedWithoutDownloadingAgain()
+    {
+        auto &resources = AppResources::instance();
+        QVERIFY(resources.isReady());
+        QVERIFY(resources.parent() == nullptr);
+        QSignalSpy ready(&resources, &AppResources::ready);
+        resources.initialize(QUrl(m_base));
+        Widget window;
+        QVERIFY(window.findChild<ContentWidget *>());
+        QVERIFY(window.findChild<BannerCarouselWidget *>());
+        QTest::qWait(50);
+        QCOMPARE(ready.count(), 0);
+        const auto configs = QMetaEnum::fromType<ResourcePath::Server::ConfigId>();
+        for (int i = 0; i < configs.keyCount(); ++i)
+            QCOMPARE(m_server.requestCount(("/blog/" + ResourcePath::Server::configPath(
+                static_cast<ResourcePath::Server::ConfigId>(configs.value(i)))).toUtf8()), 1);
+    }
+
+    void bannerTypographyMatchesReference()
+    {
+        Widget window;
+        window.show();
+        auto *title = window.findChild<QLabel *>("bannerTitle");
+        auto *subtitle = window.findChild<TypewriterLabel *>();
+        QVERIFY(title);
+        QVERIFY(subtitle);
+        subtitle->stop();
+        subtitle->setText(AppResources::instance().home().homeText.subtitles.value(0));
+        for (int width : {375, 768, 1600})
+        {
+            window.resize(width, 900);
+            QCoreApplication::processEvents();
+            const auto metrics = ResponsiveLayout::forWidth(width);
+            QCOMPARE(title->font().weight(), QFont::Bold);
+            QCOMPARE(subtitle->font().weight(), QFont::Normal);
+            QVERIFY(qAbs(title->font().pointSizeF() * title->logicalDpiY() / 72.0 - metrics.titleSize) < 0.01);
+            QTRY_VERIFY_WITH_TIMEOUT(qAbs(subtitle->font().pointSizeF() * subtitle->logicalDpiY() / 72.0 - metrics.subtitleSize) < 0.01, 2000);
+            QCOMPARE(title->height(), qCeil(metrics.titleLineHeight));
+            QVERIFY(subtitle->height() >= qCeil(metrics.subtitleLineHeight));
+            QCOMPARE(subtitle->y() - title->geometry().bottom() - 1, qRound(metrics.bannerTextGap));
+            QTest::qWait(100);
+            QVERIFY(window.grab().save(QStringLiteral("banner-%1.png").arg(width)));
+        }
+    }
+
+    void bannerRequestsItsOwnFramesAndChangesGroups()
+    {
+        auto &theme = ThemeModeController::controller();
+        theme.setAppTheme(Theme::Light);
+        SizeManager::manager()->setViewportSize(QSize(1600, 900));
+        const QByteArray light1 = "/blog/Images/Banner/desktop/light/1.webp";
+        const QByteArray light2 = "/blog/Images/Banner/desktop/light/2.webp";
+        const QByteArray dark3 = "/blog/Images/Banner/desktop/dark/3.webp";
+        const QByteArray mobile3 = "/blog/Images/Banner/mobile/dark/3.webp";
+        m_server.resetCounts();
+        BannerCarouselWidget banner;
+        banner.resize(320, 120);
+        banner.show();
+        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount(light1) >= 1, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount(light2) >= 1, 2000);
+        auto center = [&banner] { return banner.grab().toImage().pixelColor(160, 60); };
+        QTRY_VERIFY_WITH_TIMEOUT(center().red() > 160, 2000);
+        QTest::qWait(50); // 等预取响应解码后，模拟6秒切换计时到期。
+        QVERIFY(QMetaObject::invokeMethod(&banner, "advance", Qt::DirectConnection));
+        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount(light1) >= 2, 2200); // 淡出后复用槽位。
+        theme.setAppTheme(Theme::Dark);
+        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount(dark3) >= 1, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(center().blue() > 160, 2000);
+        SizeManager::manager()->setViewportSize(QSize(500, 900));
+        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount(mobile3) >= 1, 2000);
+        QCOMPARE(m_server.requestCount("/blog/banner.json"), 0); // 切组只取已解析的地址表。
+    }
+
+    void bannerIgnoresOldGroupAndCancelsWhenDestroyed()
+    {
+        ThemeModeController::controller().setAppTheme(Theme::Light);
+        SizeManager::manager()->setViewportSize(QSize(1600, 900));
+        const QByteArray light1 = "/blog/Images/Banner/desktop/light/1.webp";
+        m_server.setDelay(light1, 300);
+        auto *banner = new BannerCarouselWidget;
+        banner->resize(320, 120);
+        banner->show();
+        QTest::qWait(30);
+        ThemeModeController::controller().setAppTheme(Theme::Dark);
+        auto center = [banner] { return banner->grab().toImage().pixelColor(160, 60); };
+        QTRY_VERIFY_WITH_TIMEOUT(center().blue() > 160, 2000);
+        QTest::qWait(350);
+        QVERIFY(center().blue() > 160);
+        ThemeModeController::controller().setAppTheme(Theme::Light);
+        delete banner; // 在途图片请求期间销毁，不回调已销毁的控件。
+        QTest::qWait(350);
+        m_server.setDelay(light1, 0);
+    }
+
+    void profileAndMusicCardsRequestTheirOwnImages()
     {
         m_server.resetCounts();
-        m_server.setImageRoute("/Images/avatar.png");
-        m_server.setImageRoute("/Images/Music/track.png");
-        m_server.setJsonRoute("/api/v1/home", homeJson(QStringLiteral("/Images/avatar.png?v=a"),
-                                                       QStringLiteral("/Images/Music/track.png?v=a")));
-        auto *api = new HomeApiClient;
-        api->setBaseUrl(QUrl(m_base));
-        api->setTimeoutMs(5000);
-        ContentWidget widget(api, nullptr);
-        widget.resize(1000, 800);
-        widget.show();
-        widget.start();
+        ProfileCard profile(nullptr);
+        MusicPlayerCard music;
+        profile.resize(280, 420);
+        music.resize(280, 230);
+        profile.show();
+        music.show();
+        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCountWithPrefix("/blog/Images/Profile/") >= 1, 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCountWithPrefix("/blog/Images/Music/") >= 1, 2000);
+        QCOMPARE(music.track().title, AppResources::instance().home().music.tracks.first().title);
+        bool nameShown = false;
+        for (auto *label : profile.findChildren<QLabel *>())
+            if (label->text() == AppResources::instance().home().profile.name) nameShown = true;
+        QVERIFY(nameShown);
+        auto *avatar = profile.findChild<QWidget *>("avatarButton");
+        auto *cover = music.findChild<QLabel *>("musicCover");
+        QVERIFY(avatar && cover);
+        auto isRed = [](QColor color) { return color.red() > 160 && color.blue() < 100; };
+        QTRY_VERIFY_WITH_TIMEOUT(isRed(avatar->grab().toImage().pixelColor(avatar->width() / 2, avatar->height() / 2)), 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(!cover->pixmap().isNull() && isRed(cover->pixmap().toImage().pixelColor(26, 26)), 2000);
+    }
 
-        auto *avatar = widget.findChild<QAbstractButton *>(QStringLiteral("avatarButton"));
-        auto *cover = widget.findChild<QLabel *>(QStringLiteral("musicCover"));
-        QVERIFY(avatar);
-        QVERIFY(cover);
-        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount("/Images/avatar.png?v=a") == 1, 4000);
-        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount("/Images/Music/track.png?v=a") == 1, 4000);
-        QTRY_VERIFY_WITH_TIMEOUT(isReddish(avatar->grab().toImage().pixelColor(avatar->width() / 2,
-                                                                              avatar->height() / 2)),
-                                 4000);
-        QTRY_VERIFY_WITH_TIMEOUT(isReddish(cover->grab().toImage().pixelColor(cover->width() / 2,
-                                                                             cover->height() / 2)),
-                                 4000);
-
-        // 版本不变时刷新不重复下载媒体。
-        widget.refresh();
-        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCountWithPrefix("/api/v1/home") >= 2, 4000);
+    void postCardsKeepImageResultsWithTheRightOwnerAndUrl()
+    {
+        ThemeModeController::controller().setAppTheme(Theme::Light);
+        m_server.setImageRoute("/blog/cards/slow-red.png");
+        m_server.setImageRoute("/blog/cards/blue.png");
+        m_server.setImageRoute("/blog/cards/red.png");
+        m_server.setDelay("/blog/cards/slow-red.png", 250);
+        PostCardData first;
+        first.id = "one";
+        first.title = "One";
+        first.hasCover = true;
+        first.coverUrl = QUrl("cards/slow-red.png");
+        PostCard one(first);
+        auto second = first;
+        second.id = "two";
+        second.coverUrl = QUrl("cards/red.png");
+        PostCard two(second);
+        for (auto *card : {&one, &two}) {
+            card->setCompact(false);
+            card->resize(600, card->heightForWidth(600));
+            card->show();
+        }
+        first.coverUrl = QUrl("cards/blue.png?v=b");
+        one.setData(first);
+        auto center = [](PostCard &card) {
+            return card.grab().toImage().pixelColor(504, card.height() / 2);
+        };
+        auto isBlue = [&] { const auto color = center(one); return color.blue() > 160 && color.red() < 100; };
+        auto isRed = [&] { const auto color = center(two); return color.red() > 160 && color.blue() < 100; };
+        QTRY_VERIFY_WITH_TIMEOUT(isBlue(), 2000);
+        QTRY_VERIFY_WITH_TIMEOUT(isRed(), 2000);
         QTest::qWait(300);
-        QCOMPARE(m_server.requestCount("/Images/avatar.png?v=a"), 1);
-        QCOMPARE(m_server.requestCount("/Images/Music/track.png?v=a"), 1);
+        QVERIFY(isBlue()); // 旧 URL 的迟到图片不能覆盖新封面。
+        QVERIFY(isRed());  // 另一个卡片不接受本卡片的图片结果。
+        m_server.setDelay("/blog/cards/slow-red.png", 0);
+    }
 
-        // 文件被替换：路径不变、版本参数变化，必须重新下载并显示新字节。
-        m_server.setJsonRoute("/api/v1/home", homeJson(QStringLiteral("/Images/avatar.png?v=b"),
-                                                       QStringLiteral("/Images/Music/track.png?v=b")));
-        widget.refresh();
-        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount("/Images/avatar.png?v=b") == 1, 4000);
-        QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount("/Images/Music/track.png?v=b") == 1, 4000);
-        QTRY_VERIFY_WITH_TIMEOUT(isBluish(avatar->grab().toImage().pixelColor(avatar->width() / 2,
-                                                                            avatar->height() / 2)),
-                                 4000);
-        QTRY_VERIFY_WITH_TIMEOUT(isBluish(cover->grab().toImage().pixelColor(cover->width() / 2,
-                                                                           cover->height() / 2)),
-                                 4000);
-        QVERIFY(m_server.requestCountWithPrefix("/Images/avatar.png") == 2);
-        QVERIFY(m_server.requestCountWithPrefix("/Images/Music/track.png") == 2);
+    void imageRequestsAreAsynchronousAndBoundToContext()
+    {
+        const auto base = QUrl(m_base).resolved(QUrl("../"));
+        QObject context;
+        QSignalSpy images(&AppResources::instance(), &AppResources::imageReady);
+        const auto url = base.resolved(QUrl("ok"));
+        AppResources::instance().requestImage(url, &context);
+        QCOMPARE(images.count(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(images.count(), 1, 2000);
+        QCOMPARE(images.first().at(0).value<QObject *>(), &context);
+        QCOMPARE(images.first().at(1).toUrl(), url);
+        QVERIFY(!images.first().at(2).value<QPixmap>().isNull());
+        bool failed = false;
+        auto *request = ResourceManager::manager().loadResource(base.resolved(QUrl("fail")), &context);
+        connect(&ResourceManager::manager(), &ResourceManager::resourceFinished, &context,
+            [request, &failed](QNetworkReply *finished, const QByteArray &, const QString &error) {
+                if (finished == request) failed = !error.isEmpty();
+            });
+        QTRY_VERIFY_WITH_TIMEOUT(failed, 2000);
+        auto *temporary = new QObject;
+        AppResources::instance().requestImage(url, temporary);
+        delete temporary;
+        QTest::qWait(50);
+        QCOMPARE(images.count(), 1);
+
     }
 
 private:
     DelayedHttpServer m_server;
     QString m_base;
+    QList<QByteArray> m_fontPaths;
 };
-
 QTEST_MAIN(TestNetwork)
 #include "tst_network.moc"

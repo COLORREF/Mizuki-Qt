@@ -1,12 +1,12 @@
 # Mizuki-Qt
 
-Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone) 外观体验的个人博客项目。项目目标不是移植原项目源码，而是用完全不同的技术栈重新实现一个可在桌面端和 WebAssembly 环境运行的博客前端，并使用 Django 提供轻量后端与静态资源服务。
+Mizuki-Qt 是一个使用 Qt/C++ 复刻 [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone) 外观体验的个人博客项目。项目目标不是移植原项目源码，而是用完全不同的技术栈重新实现一个可在桌面端和 WebAssembly 环境运行的博客前端，采用静态 JSON 和资源文件提供内容；Django 只用于本地静态文件预览。
 
-当前项目仍处于早期开发阶段，已经完成首页基础框架、轮播 Banner、打字机文案、波浪分隔、深浅色主题基础设施、字体/图片资源加载、Django 静态文件和图片 API，以及首页数据接入（`/api/v1` 只读接口 + Qt 端类型化解析与页面控制器）。
+当前已完成首页框架、轮播图、字体与图片加载，以及资料、音乐展示、公告、分类、系列、标签、统计和文章列表的静态数据接入。部署前运行 Python 脚本生成 JSON，Qt 客户端直接加载；分类筛选、分页在客户端处理，日历数量和运行天数由脚本预先计算。
 
-当前资源映射见 `resource/SHIRONE-ASSETS.md`。界面图标从参考项目使用的 Material Symbols 提取为 SVG 并编入 qrc，由 `src/Widgets/SvgIcon` 统一着色和缓存。
+当前资源映射见 `resource/SHIRONE-ASSETS.md`。界面图标编入 qrc，由 `src/Widgets/SvgIcon` 统一着色和缓存。
 
-首页数据接入的[需求与 API 合约](docs/home-data-requirements.md)及当前实现范围已整理，后端与 Qt 客户端已完成只读数据接入。后端[示例内容集](run/server/content/shirone/README.md)包含文章、系列、瞬间、配置及图片来源清单，运行时由后端读取并序列化为 `/api/v1` 接口。
+内容准备与部署流程见 [静态首页说明](docs/static-home.md)，示例原稿见 [内容目录](run/server/content/shirone/README.md)。
 
 ## 参考基准
 
@@ -39,10 +39,10 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 - 打字机文字组件
 - 波浪形视觉组件
 - 系统深浅色监听与应用主题切换基础
-- 字体和首页图片资源的异步加载
-- Django 后端入口、静态文件托管、首页图片接口
-- 首页数据接入：`/api/v1/home`、`/api/v1/posts`、`/api/v1/calendar` 只读接口，快照缓存与统计口径
-- Qt 端 `Home` 数据类型、`HomeApiClient`、`HomeController` 请求生命周期（按通道取消、乱序丢弃、分页去重、失败重试）
+- 启动时并行异步加载全部配置，再并行下载字体，应用字体后创建首页；图片异步加载
+- Django 静态文件预览；轮播图和字体从静态 JSON 清单加载
+- Python 部署前导出首页各部分独立 JSON、公开文章摘要及统计
+- Qt 端单例 `AppResources` 解析并持有配置、注册字体，`ResourceManager` 只负责异步下载，`ContentWidget` 处理分类筛选和文章分页，`CalendarCard` 直接展示完整静态日历数据
 - 首页控件由数据驱动：分类栏筛选、文章分页、日历切月、统计/分类/系列/标签/公告/音乐/资料卡动态更新
 - Windows 桌面端与 WebAssembly 运行路径的基础适配
 
@@ -51,15 +51,13 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 - 文章详情与 Markdown 渲染、文章解密
 - 标签、分类、系列、归档等目标页面与导航跳转
 - 搜索、评论、友链等扩展功能
-- 后端配置拆分与生产部署方案
+- GitHub Pages 等静态托管部署验证
 - 更完整的构建脚本和发布流程
 - WebAssembly 版本的实测验证（当前未验证）
 
-首页内容现在全部来自后端同一内容源：`ContentWidget` 通过 `HomeController` 拉取 `/api/v1/home`（含第 1 页文章）、`/api/v1/posts`（筛选与分页）、`/api/v1/calendar`（按月有文日期），控件只接收数据并发出交互意图，不在 setter 或 `paintEvent` 内发起网络请求。分类与标签卡片位于 `src/Widgets/SidebarCards`，分类和标签按参考配置排列在左侧主栏、资料卡下方，分别超过5项、6项时显示「查看全部」UI入口；站点统计和日历分别位于 `src/Widgets/SiteStatsCard`、`src/Widgets/CalendarCard`；文章区域使用 `src/Widgets/PostCard` 的有封面和无封面卡片，卡片按视口768px切换封面布局，移动封面采用内缩16px的2:1比例。封面通过 `ResourceManager::requestImage` 按 URL 请求，回调绑定控件上下文，切换文章时先清空旧图避免串位。
+所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并追加 `.json` 后缀；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播控件自行获取地址表、预取和切组，后续请求不经过窗口。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面、文章封面和轮播图片均由对应控件调用 `AppResources::requestImage` 请求；`AppResources` 统一解码后发出 `imageReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。文章索引一次读取，按10篇在本地分页；切分类和日历切月不发送网络请求。
 
-左侧主栏顺序为资料卡、音乐播放器、公告、分类、系列、标签；1024px以下整体置于文章区域下方，右侧统计和日历在1280px以下隐藏。音乐、公告、系列分别位于 `src/Widgets/MusicPlayerCard`、`src/Widgets/AnnouncementCard`、`src/Widgets/SeriesCard`，沿用 SidebarCard 继承方式。音乐展示信息（标题、歌手、时长、封面、默认音量）来自 `home.json` 的 `music` 段，封面按 `cover_url` 经 `requestImage` 获取；播放按钮、进度和音量仍只更新本地 UI 状态，不接音频、云歌单或 QtMultimedia。公告文案、动作按钮与关闭行为由 `announcement` 段驱动，关闭只在当前会话内隐藏（同 id 不重复出现）。系列/分类/标签条目的点击目前仅记录交互意图，目标页面尚未实现。
-
-`CategoriesCard`、`SeriesCard`、`TagsCard` 提供 `setItems` / `setTags` 批量刷新接口，`CategoryBar` 提供 `setCategories` / `setSelectedCategory` 与 `categorySelected`、`homeRequested`、`archiveRequested` 信号，`SiteStatsCard::setItems`、`CalendarCard::setMonth/setPostDates/setToday/monthChanged` 分别承接统计与日历数据；控件只做展示与意图上报，分类筛选、分页与切月由 `HomeController` 统一调度。Live2D 暂不纳入初期开发。
+音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。系列、标签、归档目标页面尚未实现。资料、音乐、公告、分类、系列、标签位于左栏，站点统计与日历位于右栏，保留原有主题与响应式布局。
 
 下一阶段 TODO：完善 SidebarCard 的标题、内容和底部区域接口，提取分类/系列共用的计数列表及标签、索引按钮组件，并增加可继承的 SidebarCardBuilder，通过创建函数组合具体卡片，支持覆盖外壳或内容创建的扩展点。具体工作清单见 `src/Widgets/SidebarCards/SidebarCards.h`，迁移时保持现有主题配色、控件所有权及断点布局行为。
 
@@ -69,21 +67,34 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 .
 ├── CMakeLists.txt
 ├── resource/                 # Qt 内置资源
-├── docs/                     # 需求、API 合约与断点截图
+├── docs/                     # 静态配置与部署说明
 ├── run/
-│   ├── start_server.bat      # Windows 下启动 Django 后端
+│   ├── start_server.bat      # Windows 下启动 Django 静态预览
 │   └── server/
-│       ├── blog_backend/     # Django 后端（content/service/api/serializers 分层）
-│       ├── content/shirone/  # 文章、系列、瞬间与 home.json 内容源
+│       ├── blog_backend/     # Django 静态文件预览
+│       ├── content/shirone/  # 文章、系列、瞬间与 config/ 私有配置源
 │       ├── requirements.txt
-│       └── www/              # 后端服务的前端入口、图片、字体等公开资源
-├── tests/                    # Qt Test：数据解析、控制器生命周期、控件更新、断点布局
+│       └── www/              # 静态入口、图片、字体等公开资源
+├── tests/                    # Qt Test：静态配置、本地分页、控件与网络图片
 └── src/
     ├── Core/                 # 资源管理、主题控制、Home 数据层等核心模块
     ├── ImageProcessing/      # 图像处理相关代码
     ├── Widgets/              # 自定义 Qt 组件
     └── index/                # 首页基础框架与 ContentWidget 数据绑定
 ```
+
+## 生成静态内容
+
+在 `run/server/content/shirone/config/` 编辑资料、音乐、公告与首页文案，在 `posts/`、`series/`、`moments/` 编辑原稿，然后运行：
+
+```powershell
+cd run/server
+.\.venv\Scripts\python build_static.py
+```
+
+导出文件位于 `run/server/www/`，与 `banner.json`、`fonts.json` 和图片、字体一起发布。WASM 构建产物也放在该目录。只发布 `www/`，不要发布原稿目录。修改内容或图片后重新运行脚本并部署即可，无需重编译 Qt；定时发布内容需在发布时间重新生成并部署。
+
+WASM 从入口页面目录读取相对路径，兼容 GitHub Pages 项目子目录；桌面开发默认访问 `http://localhost:8000/`。Django 不再提供首页业务 API，也可以用 `python -m http.server 8000 --directory www` 预览静态文件。
 
 ## 本地开发
 
@@ -145,14 +156,15 @@ WebAssembly 构建产物会在构建后自动复制到 `run/server/www`，再由
 
 ### 测试
 
-后端内容解析、统计口径与 HTTP 合约测试：
+静态生成脚本与静态文件访问测试：
 
 ```powershell
 cd run/server
-.\.venv\Scripts\python -m django test blog_backend
+.\.venv\Scripts\python -m unittest test_build_static
+.\.venv\Scripts\python manage.py test blog_backend
 ```
 
-Qt 端数据解析、请求生命周期（乱序/取消/分页去重与跨修订重同步/失败重试）、控件更新与断点布局测试：
+Qt 端静态配置解析、本地筛选/分页/日历、控件与布局测试：
 
 ```powershell
 cmake -S . -B cmake-build-release -DMIZUKI_BUILD_TESTS=ON
@@ -162,25 +174,22 @@ $env:QT_QPA_PLATFORM = "offscreen"
 .\cmake-build-release\tests\tst_home.exe
 ```
 
-真实网络用例（绝对截止时间、图片超时/失败、上下文销毁、真实在途请求期间页面销毁、同路径媒体版本失效；自带本地 HTTP 服务，无需启动 Django）：
+真实网络用例（启动顺序、字体应用、子目录路径、失败重试及图片回调生命周期；自带 HTTP 服务，无需启动 Django）：
 
 ```powershell
 .\cmake-build-release\tests\tst_network.exe
 ```
 
-断点/主题截图工具（可选，输出到 `cmake-build-release/screenshots`，需要后端已启动）：
+断点/主题截图工具（可选，输出到 `cmake-build-release/screenshots`，需要静态服务已启动）：
 
 ```powershell
 cmake -S . -B cmake-build-release -DMIZUKI_BUILD_TESTS=ON -DMIZUKI_BUILD_CAPTURE_TOOL=ON
 cmake --build cmake-build-release --config Release --target capture_home
 $env:QT_QPA_PLATFORM = "offscreen"
 .\cmake-build-release\tests\capture_home.exe cmake-build-release\screenshots                 # 数据态（整页）
-.\cmake-build-release\tests\capture_home.exe cmake-build-release\screenshots --loading       # 加载态（配合慢后端）
-.\cmake-build-release\tests\capture_home.exe cmake-build-release\screenshots --error         # 后端不可用
-.\cmake-build-release\tests\capture_home.exe cmake-build-release\screenshots --calendar-error # 日历局部错误
 ```
 
-后端内容源与公开资源目录可通过 `SHIRONE_CONTENT_ROOT`、`SHIRONE_WWW_ROOT` 覆盖，默认分别为 `run/server/content/shirone` 与 `run/server/www`。
+导出脚本可通过 `--source`、`--output` 指定原稿与发布目录。
 
 ## 开源协议
 

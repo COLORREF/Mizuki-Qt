@@ -1,16 +1,13 @@
 #include "Core/UiFont.h"
 #include "CalendarCard.h"
-#include "Widgets/CardControls/CardButton.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 #include "Core/Paltette/Palette.h"
-#include "Core/Theme/ThemeModeController.h"
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
-#include <functional>
 
 namespace {
 class MonthArrowButton : public QPushButton
@@ -70,9 +67,6 @@ public:
         rebuild();
     }
 
-    // 用户切月时回调；程序化 setMonth 不触发。
-    std::function<void(const QDate &)> monthChanged;
-
     void setMonth(const QDate &month)
     {
         const QDate normalized(month.year(), month.month(), 1);
@@ -107,7 +101,6 @@ private:
         if (!normalized.isValid()) return;
         _month = normalized;
         rebuild();
-        if (monthChanged) monthChanged(_month);
     }
     void updateCellSizes()
     {
@@ -192,15 +185,18 @@ private:
 CalendarCard::CalendarCard(QWidget *parent)
     : SidebarCard(QStringLiteral("日历"), parent), _view(new CalendarView(this))
 {
-    _view->monthChanged = [this](const QDate &month) {
-        emit monthChanged(month.year(), month.month());
-    };
     contentLayout->setSpacing(8);
     contentLayout->addWidget(_view);
+}
 
-    connect(&Palette::instance(), &Palette::appColorChange, this, &CalendarCard::updateErrorColors);
-    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange,
-            this, &CalendarCard::updateErrorColors);
+void CalendarCard::setData(const QVector<Home::CalendarDay> &days, const QDate &today)
+{
+    QSet<QDate> dates;
+    for (const auto &day : days)
+        if (day.date.isValid()) dates.insert(day.date);
+    _view->setPostDates(dates);
+    _view->setToday(today);
+    _view->setMonth(today);
 }
 
 void CalendarCard::setMonth(const QDate &month) { _view->setMonth(month); }
@@ -217,68 +213,3 @@ void CalendarCard::setDays(const QList<QDate> &days)
 void CalendarCard::setToday(const QDate &today) { _view->setToday(today); }
 
 QDate CalendarCard::month() const { return _view->month(); }
-
-void CalendarCard::buildErrorRow()
-{
-    // 错误行位于网格下方：只在出错时创建，成功刷新后整体移除，不参与日历重建。
-    _errorRow = new QWidget(this);
-    _errorRow->setObjectName(QStringLiteral("calendarErrorRow"));
-    auto *errorLayout = new QHBoxLayout(_errorRow);
-    errorLayout->setContentsMargins(0, 0, 0, 0);
-    errorLayout->setSpacing(8);
-    _errorLabel = new QLabel(_errorRow);
-    _errorLabel->setFont(UiFont::make(14));
-    _errorLabel->setWordWrap(true);
-    _errorLabel->setMinimumWidth(0);
-    _errorLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    errorLayout->addWidget(_errorLabel, 1);
-    _retryButton = new CardButton(SvgIcon::Kind::Update, QStringLiteral("重试"),
-                                  CardButton::Style::TonalText, 32, _errorRow);
-    errorLayout->addWidget(_retryButton, 0, Qt::AlignRight | Qt::AlignVCenter);
-    connect(_retryButton, &QAbstractButton::clicked, this, &CalendarCard::retryRequested);
-    contentLayout->addWidget(_errorRow);
-    updateErrorColors();
-}
-
-void CalendarCard::setError(const QString &message)
-{
-    if (!_errorRow)
-        buildErrorRow();
-    _hasError = true;
-    _errorLabel->setText(message);
-    _errorRow->setVisible(true);
-    updateGeometry();
-}
-
-void CalendarCard::clearError()
-{
-    if (!_hasError)
-        return;
-    _hasError = false;
-    // 重试点击会立刻进入加载态并收起错误；不能在按钮自身的 clicked 信号里同步析构错误行，
-    // 所以先脱离卡片树（页面查找即以不存在为准），再交给事件循环删除。
-    if (_errorRow)
-    {
-        _errorRow->hide();
-        _errorRow->setParent(nullptr);
-        _errorRow->deleteLater();
-        _errorRow = nullptr;
-        _errorLabel = nullptr;
-        _retryButton = nullptr;
-    }
-    updateGeometry();
-}
-
-bool CalendarCard::hasError() const
-{
-    return _hasError;
-}
-
-void CalendarCard::updateErrorColors()
-{
-    if (!_errorLabel)
-        return;
-    QPalette palette = _errorLabel->palette();
-    palette.setColor(QPalette::WindowText, Palette::instance()[ColorRole::OnSurfaceVariant]);
-    _errorLabel->setPalette(palette);
-}

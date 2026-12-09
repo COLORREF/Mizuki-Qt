@@ -1,0 +1,397 @@
+[
+  {
+    "id": "guide",
+    "title": "Shirone Authoring & Usage Guide",
+    "published_at": "2026-08-26T00:00:00+08:00",
+    "updated_at": "2026-08-26T00:00:00+08:00",
+    "description": "A comprehensive guide to post authoring, frontmatter schema, Markdown extensions, encryption, and media in Shirone.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Blogging",
+      "Guide",
+      "M3E",
+      "Markdown",
+      "Shirone"
+    ],
+    "series_id": null,
+    "word_count": 636,
+    "pinned": true,
+    "encrypted": false,
+    "cover_url": "Images/Posts/guide/cover.jpeg?v=668a01659f6b"
+  },
+  {
+    "id": "encrypted-demo",
+    "title": "Password Protection and Post Encryption Demo",
+    "published_at": "2026-08-20T00:00:00+08:00",
+    "updated_at": null,
+    "description": "该文章内容已加密，请输入密码后查看。",
+    "category_id": "category-e68ee04dff59551b",
+    "category_name": "Examples",
+    "tags": [
+      "Demo",
+      "Encryption",
+      "Markdown",
+      "Security"
+    ],
+    "series_id": null,
+    "word_count": null,
+    "pinned": true,
+    "encrypted": true,
+    "cover_url": null
+  },
+  {
+    "id": "markdown-enhancements",
+    "title": "Shirone Markdown Enhancements",
+    "published_at": "2026-08-19T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Explore Shirone's custom Markdown extensions, expressive components, and authoring syntax.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Demo",
+      "Extensions",
+      "Markdown",
+      "Shirone",
+      "Theme"
+    ],
+    "series_id": "markdown-syntax-guide",
+    "word_count": 481,
+    "pinned": true,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "audio-reader",
+    "title": "Audio Reader: Japanese Anime Mystery Voices",
+    "published_at": "2026-08-29T00:00:00+08:00",
+    "updated_at": null,
+    "description": "A small collection of mysterious Japanese anime voice fragments, played on demand with Audio Reader.",
+    "category_id": "category-e68ee04dff59551b",
+    "category_name": "Examples",
+    "tags": [
+      "Audio Reader",
+      "Example"
+    ],
+    "series_id": "media-embeds",
+    "word_count": 166,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "collapse-panels",
+    "title": "Markdown Collapse Panels",
+    "published_at": "2026-08-28T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Group optional Markdown content into compact, accessible M3E disclosure panels.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Collapse",
+      "Demo",
+      "Markdown",
+      "Shirone"
+    ],
+    "series_id": null,
+    "word_count": 225,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "markdown-abbreviations",
+    "title": "Markdown Abbreviations",
+    "published_at": "2026-08-28T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Define common acronyms once and keep their full meaning available in normal article text.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Demo",
+      "Markdown",
+      "Shirone",
+      "Typography"
+    ],
+    "series_id": null,
+    "word_count": 175,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "markdown-includes",
+    "title": "Markdown File Includes",
+    "published_at": "2026-08-28T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Build-time Markdown file and slice includes.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Markdown",
+      "Shirone"
+    ],
+    "series_id": null,
+    "word_count": 30,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "marker-highlights",
+    "title": "Markdown Marker Highlights",
+    "published_at": "2026-08-28T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Highlight key phrases with token-driven marker syntax in Shirone Markdown.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Demo",
+      "Markdown",
+      "Shirone",
+      "Typography"
+    ],
+    "series_id": null,
+    "word_count": 159,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "option-groups",
+    "title": "Markdown Option Groups",
+    "published_at": "2026-08-28T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Present related Markdown alternatives in compact, synchronized M3E option groups.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Demo",
+      "Markdown",
+      "Shirone",
+      "Tabs"
+    ],
+    "series_id": null,
+    "word_count": 224,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "spoilers",
+    "title": "Markdown Spoilers",
+    "published_at": "2026-08-28T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Hide inline answers while keeping spoiler content accessible in Shirone Markdown.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Accessibility",
+      "Demo",
+      "Markdown",
+      "Shirone"
+    ],
+    "series_id": null,
+    "word_count": 83,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "admonitions",
+    "title": "Markdown Admonitions",
+    "published_at": "2026-08-27T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Present notes, warnings, and optional details with Shirone's M3E Markdown containers.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Admonition",
+      "Demo",
+      "Markdown",
+      "Shirone"
+    ],
+    "series_id": null,
+    "word_count": 158,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "content-annotations",
+    "title": "Content Annotations",
+    "published_at": "2026-08-27T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Add compact, accessible supporting notes to Shirone articles without interrupting the reading flow.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Annotation",
+      "Demo",
+      "Markdown",
+      "Shirone"
+    ],
+    "series_id": null,
+    "word_count": 211,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "steps",
+    "title": "Markdown Steps",
+    "published_at": "2026-08-27T00:00:00+08:00",
+    "updated_at": null,
+    "description": "Present sequential instructions as a compact, accessible step flow in Shirone.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Demo",
+      "Markdown",
+      "Shirone",
+      "Steps"
+    ],
+    "series_id": null,
+    "word_count": 160,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "mdx-showcase",
+    "title": "MDX Integration and M3E Atomic Components",
+    "published_at": "2026-08-20T00:00:00+08:00",
+    "updated_at": null,
+    "description": "A comprehensive guide to composing rich interactive articles in Shirone using MDX, Svelte 5 interactive islands, and Material 3 Expressive design tokens.",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Components",
+      "Demo",
+      "MDX",
+      "Markdown",
+      "Svelte"
+    ],
+    "series_id": null,
+    "word_count": 570,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "image-grid-demo",
+    "title": "Image Gallery Grid: Syntax and Complete Examples",
+    "published_at": "2026-07-13T00:00:00+08:00",
+    "updated_at": null,
+    "description": "A complete guide to image gallery grid syntax, parameters, cropping, responsive behavior, captions, and lightbox navigation.",
+    "category_id": "category-e68ee04dff59551b",
+    "category_name": "Examples",
+    "tags": [
+      "Demo",
+      "Gallery",
+      "Image Grid",
+      "Markdown"
+    ],
+    "series_id": null,
+    "word_count": 1337,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "markdown-mermaid",
+    "title": "Mermaid Diagram Gallery",
+    "published_at": "2024-05-02T00:00:00+08:00",
+    "updated_at": null,
+    "description": "A gallery of Mermaid diagrams for processes, interactions, data models, schedules, and project history.",
+    "category_id": "category-e68ee04dff59551b",
+    "category_name": "Examples",
+    "tags": [
+      "Demo",
+      "Example",
+      "Markdown",
+      "Mermaid"
+    ],
+    "series_id": null,
+    "word_count": 316,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "markdown-extended",
+    "title": "Markdown Extended Features",
+    "published_at": "2024-05-01T00:00:00+08:00",
+    "updated_at": "2024-11-29T00:00:00+08:00",
+    "description": "Read more about Markdown features in Fuwari",
+    "category_id": "category-572cd72feb9a84e0",
+    "category_name": "Guides",
+    "tags": [
+      "Demo",
+      "Example",
+      "Fuwari",
+      "Markdown"
+    ],
+    "series_id": "markdown-syntax-guide",
+    "word_count": 228,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "expressive-code",
+    "title": "Expressive Code Example",
+    "published_at": "2024-04-10T00:00:00+08:00",
+    "updated_at": null,
+    "description": "How code blocks look in Markdown using Expressive Code.",
+    "category_id": "category-e68ee04dff59551b",
+    "category_name": "Examples",
+    "tags": [
+      "Blogging",
+      "Demo",
+      "Markdown"
+    ],
+    "series_id": null,
+    "word_count": 145,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "markdown",
+    "title": "Markdown Example",
+    "published_at": "2023-10-01T00:00:00+08:00",
+    "updated_at": null,
+    "description": "A simple example of a Markdown blog post.",
+    "category_id": "category-e68ee04dff59551b",
+    "category_name": "Examples",
+    "tags": [
+      "Blogging",
+      "Demo",
+      "Markdown"
+    ],
+    "series_id": "markdown-syntax-guide",
+    "word_count": 497,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  },
+  {
+    "id": "video",
+    "title": "Include Video in the Posts",
+    "published_at": "2023-08-01T00:00:00+08:00",
+    "updated_at": null,
+    "description": "This post demonstrates how to include embedded video in a blog post.",
+    "category_id": "category-e68ee04dff59551b",
+    "category_name": "Examples",
+    "tags": [
+      "Example",
+      "Video"
+    ],
+    "series_id": "media-embeds",
+    "word_count": 55,
+    "pinned": false,
+    "encrypted": false,
+    "cover_url": null
+  }
+]

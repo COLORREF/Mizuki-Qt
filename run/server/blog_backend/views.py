@@ -1,4 +1,4 @@
-﻿"""
+"""
 API 视图
 """
 from pathlib import Path
@@ -21,17 +21,3 @@ def index_page(request):
 def well_known(request, path=None):
     """屏蔽浏览器探针请求（.well-known/*）"""
     return HttpResponse(status=204)
-
-
-def banner_images(request):
-    """只提供内容顺序与资源地址，播放行为由客户端决定。"""
-    import json
-    from django.http import JsonResponse
-    viewport = request.GET.get("viewport", "desktop")
-    theme = request.GET.get("theme", "light")
-    if viewport not in ("desktop", "mobile") or theme not in ("light", "dark"):
-        return JsonResponse({"error": "Invalid viewport or theme"}, status=400)
-    config = json.loads(Path(__file__).with_name("banner_images.json").read_text(encoding="utf-8"))
-    response = JsonResponse({"images": [{"url": url} for url in config[viewport][theme]]})
-    response["Cache-Control"] = "no-store"
-    return response

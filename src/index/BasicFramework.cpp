@@ -1,7 +1,7 @@
-#include "Core/Theme/ThemeModeController.h"
-#include "Core/UiFont.h"
 #include "Core/Paltette/Palette.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
+#include "Core/Theme/ThemeModeController.h"
+#include "Core/UiFont.h"
 //
 // Created by TX on 2026/6/12.
 //
@@ -9,77 +9,110 @@
 #include "BasicFramework.h"
 
 #include <QApplication>
+#include <QDebug>
+#include <QGlyphRun>
 #include <QGraphicsDropShadowEffect>
+#include <QGridLayout>
 #include <QPainter>
 #include <QResizeEvent>
+#include <QTextLayout>
 #include <QVBoxLayout>
 
 #include "ContentWidget.h"
-#include "Core/ResourceManager/ResourceManager.h"
+#include "Core/AppResources/AppResources.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "Widgets/BannerCarouselWidget/BannerCarouselWidget.h"
 #include "Widgets/TypewriterLabel/TypewriterLabel.h"
 #include "Widgets/WaveWidget/WaveWidget.h"
 
+namespace
+{
+void logBannerFont(const char *role, const BannerTextLabel *label, const QString &sample)
+{
+    const auto font = label->font();
+    QTextLayout layout(sample, font);
+    layout.beginLayout();
+    auto line = layout.createLine();
+    if (line.isValid())
+        line.setLineWidth(10000);
+    layout.endLayout();
+    QStringList actualFonts;
+    for (const auto &run : layout.glyphRuns())
+    {
+        const auto actual = run.rawFont();
+        const auto description = QStringLiteral("%1 / %2 / weight=%3")
+                                     .arg(actual.familyName(), actual.styleName())
+                                     .arg(actual.weight());
+        if (!actualFonts.contains(description))
+            actualFonts.append(description);
+    }
+    qDebug() << "[BannerFont]" << role << "families=" << font.families()
+             << "pixelSize=" << font.pointSizeF() * label->logicalDpiY() / 72.0 << "weight=" << font.weight()
+             << "lineHeight=" << label->lineHeight()
+             << "fontLineSpacing=" << label->fontMetrics().lineSpacing()
+             << "letterSpacing=" << font.letterSpacing() << "sample=" << sample
+             << "glyphFonts=" << actualFonts;
+}
+} // namespace
 
-BasicFramework::BasicFramework(QWidget *parent) :
-    ScrollArea(parent),
-    _scrollContent(new QWidget(this)),
-    _vboxLayout(new QVBoxLayout(_scrollContent)),
-    _bannerCarousel(new BannerCarouselWidget(_scrollContent)),
-    _bannerVboxLayout(new QVBoxLayout(_bannerCarousel)),
-    _bannerTitle(new QLabel(_bannerCarousel)),
-    _typewriterLabel(new TypewriterLabel(_bannerCarousel)),
-    _content(new ContentWidget(_scrollContent)),
-    _wave(new WaveWidget(_bannerCarousel))
+BasicFramework::BasicFramework(QWidget *parent)
+    : ScrollArea(parent), _scrollContent(new QWidget(this)), _vboxLayout(new QVBoxLayout(_scrollContent))
 {
     setWidget(_scrollContent);
     setWidgetResizable(true);
 
     connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this, &BasicFramework::applyLayout);
-    connect(&ResourceManager::manager(), &ResourceManager::bannerLoading, _bannerCarousel, &BannerCarouselWidget::beginLoading);
-    connect(&ResourceManager::manager(), &ResourceManager::bannerImageReady, _bannerCarousel, &BannerCarouselWidget::setImage);
-    connect(_bannerCarousel, &BannerCarouselWidget::nextImageNeeded, &ResourceManager::manager(), &ResourceManager::loadNextBannerImage);
-    connect(&ThemeModeController::controller(), &ThemeModeController::appThemeChange, this, [this] {
-        if (_bannerReady)
-            requestBanner();
+    _vboxLayout->setSpacing(0);
+    _vboxLayout->setContentsMargins(0, 0, 0, 0);
+    connect(&AppResources::instance(), &AppResources::ready, this, &BasicFramework::initMainUI);
+    connect(&AppResources::instance(), &AppResources::failed, this, [this](const QString &error) {
+        auto *label = new QLabel(error, _scrollContent);
+        label->setWordWrap(true);
+        _vboxLayout->addWidget(label);
     });
-    connect(&ResourceManager::manager(), &ResourceManager::allFontsLoaded, this, &BasicFramework::initMainUI);
-    // 首页数据到达后更新 Banner 标题与副标题；字体加载完成前也允许先写入文本。
-    connect(_content, &ContentWidget::homeTextChanged, this, [this](const QString &title, const QStringList &subtitles) {
-        if (!title.isEmpty())
-            _bannerTitle->setText(title);
-        if (!subtitles.isEmpty())
-        {
-            _typewriterLabel->setTexts(subtitles);
-            _typewriterLabel->start();
-        }
-    });
-    ResourceManager::manager().loadFonts();
+    if (AppResources::instance().isReady())
+        initMainUI();
+    else
+        AppResources::instance().initialize();
 }
 
 void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
 {
-    if (_bannerMobile != metrics.stacked)
-    {
-        _bannerMobile = metrics.stacked;
-        if (_bannerReady)
-            requestBanner();
-    }
-    _content->applyLayout(metrics);
+    if (!_content || !_wave)
+        return;
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
+    _content->applyLayout(metrics);
     _wave->setFixedHeight(metrics.waveHeight);
     _wave->setAnimationEnabled(metrics.waveHeight > 0);
-    QFont title = _bannerTitle->font();
-    title.setPixelSize(metrics.titleSize);
-    _bannerTitle->setFont(title);
-    QFont subtitle = _typewriterLabel->font();
-    subtitle.setPixelSize(metrics.subtitleSize);
-    _typewriterLabel->setFont(subtitle);
+    _bannerTitle->setFont(
+        UiFont::make(metrics.titleSize, QFont::Weight(UiMetrics::Banner::TitleWeight), _bannerTitle));
+    _typewriterLabel->setFont(UiFont::make(
+        metrics.subtitleSize, QFont::Weight(UiMetrics::Banner::SubtitleWeight), _typewriterLabel));
+    _bannerTitle->setLineHeight(metrics.titleLineHeight);
+    _typewriterLabel->setLineHeight(metrics.subtitleLineHeight);
+    _bannerVboxLayout->setContentsMargins(metrics.bannerPaddingHorizontal, metrics.bannerPaddingTop,
+                                          metrics.bannerPaddingHorizontal, metrics.bannerPaddingBottom);
+    _bannerVboxLayout->itemAt(2)->spacerItem()->changeSize(0, qRound(metrics.bannerTextGap),
+                                                           QSizePolicy::Minimum, QSizePolicy::Fixed);
+    _bannerVboxLayout->invalidate();
 }
 
 void BasicFramework::initMainUI()
 {
+    if (_content)
+        return;
+    const auto &data = AppResources::instance().home();
+    _bannerCarousel = new BannerCarouselWidget(_scrollContent);
+    auto *bannerLayout = new QGridLayout(_bannerCarousel);
+    bannerLayout->setContentsMargins(0, 0, 0, 0);
+    bannerLayout->setSpacing(0);
+    _bannerVboxLayout = new QVBoxLayout;
+    bannerLayout->addLayout(_bannerVboxLayout, 0, 0);
+    _bannerTitle = new BannerTextLabel(_bannerCarousel);
+    _bannerTitle->setObjectName(QStringLiteral("bannerTitle"));
+    _typewriterLabel = new TypewriterLabel(_bannerCarousel);
+    _content = new ContentWidget(data, _scrollContent);
+    _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);
     _vboxLayout->addWidget(_bannerCarousel);
@@ -91,19 +124,17 @@ void BasicFramework::initMainUI()
     _bannerVboxLayout->setContentsMargins(0, 0, 0, 0);
     _bannerVboxLayout->addStretch(1);
     _bannerVboxLayout->addWidget(_bannerTitle);
+    _bannerVboxLayout->addSpacing(0);
     _bannerVboxLayout->addWidget(_typewriterLabel);
     _bannerVboxLayout->addStretch(1);
-    _bannerVboxLayout->addWidget(_wave);
+    bannerLayout->addWidget(_wave, 0, 0, Qt::AlignBottom);
+    _wave->setAttribute(Qt::WA_TransparentForMouseEvents);
 
     _bannerTitle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     _typewriterLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
     _wave->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Fixed);
 
-    // Match the reference body/CJK font stack. Use logical pixels, like CSS px.
-    QFont indexFont = UiFont::make(16);
-    indexFont.setFamilies({QStringLiteral("Outfit"), QStringLiteral("Yozai Medium")});
-    indexFont.setPixelSize(16);
-    QApplication::setFont(indexFont);
+    const QFont indexFont = QApplication::font();
     QPalette typewriterPal = _typewriterLabel->palette();
     typewriterPal.setColor(QPalette::ColorRole::WindowText, Palette::instance()[ColorRole::BannerText]);
     QPalette titlePal = _bannerTitle->palette();
@@ -111,6 +142,7 @@ void BasicFramework::initMainUI()
 
     _typewriterLabel->setFont(indexFont);
     _typewriterLabel->setPalette(typewriterPal);
+    _typewriterLabel->setTexts(data.homeText.subtitles);
     _typewriterLabel->start();
 
     _bannerTitle->setFont(indexFont);
@@ -120,25 +152,24 @@ void BasicFramework::initMainUI()
     _bannerTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
     _typewriterLabel->setMinimumWidth(0);
     _typewriterLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Maximum);
-    _bannerTitle->setText(QStringLiteral("Shirone"));
+    _bannerTitle->setText(data.homeText.title);
 
     auto *shadow = new QGraphicsDropShadowEffect(_bannerTitle);
-    shadow->setOffset(2, 2);
-    shadow->setBlurRadius(12);
+    shadow->setOffset(0, UiMetrics::Banner::ShadowOffsetY);
+    shadow->setBlurRadius(UiMetrics::Banner::ShadowBlur);
     shadow->setColor(Palette::instance()[ColorRole::BannerShadow]);
     _bannerTitle->setGraphicsEffect(shadow);
+    auto *subtitleShadow = new QGraphicsDropShadowEffect(_typewriterLabel);
+    subtitleShadow->setOffset(0, UiMetrics::Banner::ShadowOffsetY);
+    subtitleShadow->setBlurRadius(UiMetrics::Banner::ShadowBlur);
+    subtitleShadow->setColor(Palette::instance()[ColorRole::BannerShadow]);
+    _typewriterLabel->setGraphicsEffect(subtitleShadow);
 
 #ifdef Q_OS_WIN
     resize(1000, 562);
 #endif
 
     applyLayout(SizeManager::manager()->metrics());
-    _bannerReady = true;
-    requestBanner();
-    _content->start();
-}
-
-void BasicFramework::requestBanner()
-{
-    ResourceManager::manager().loadBanner(_bannerMobile, ThemeModeController::controller().isAppDark());
+    logBannerFont("title", _bannerTitle, _bannerTitle->text());
+    logBannerFont("subtitle", _typewriterLabel, data.homeText.subtitles.value(0));
 }

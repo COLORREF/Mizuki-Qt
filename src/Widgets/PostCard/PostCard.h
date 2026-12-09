@@ -1,19 +1,19 @@
 #pragma once
-#include "Widgets/MizukiCard/MizukiCard.h"
 #include "ImageProcessing/ImageRenderCache.h"
+#include "Widgets/MizukiCard/MizukiCard.h"
 #include <QStringList>
 #include <QUrl>
 
 struct PostCardData
 {
-    QString id; // 稳定文章 id，用于卡片身份与封面回调校验
+    QString id; // 稳定文章 id，用于卡片身份校验
     QString title;
     QString date;
     QString category;
     QString wordCount;
     QString description;
     QStringList tags;
-    QUrl coverUrl; // 由页面层请求图片，卡片自身不发起网络
+    QUrl coverUrl; // 卡片自行向 AppResources 请求此封面
     bool pinned = false;
     bool encrypted = false;
     bool hasCover = false;
@@ -22,26 +22,39 @@ struct PostCardData
 class PostCard : public MizukiCard
 {
     Q_OBJECT
-public:
+  public:
     explicit PostCard(const PostCardData &data, QWidget *parent = nullptr);
     // 批量替换卡片数据；身份或封面可用性变化时清空旧封面，避免串图。
     void setData(const PostCardData &data);
-    const PostCardData &data() const { return _data; }
+    const PostCardData &data() const
+    {
+        return _data;
+    }
     void setCover(const QPixmap &cover);
     void clearCover();
     void setCompact(bool compact);
-    bool isCompact() const { return _compact; }
+    bool isCompact() const
+    {
+        return _compact;
+    }
     int heightForWidth(int width) const override;
     QSize sizeHint() const override;
-protected:
+
+  protected:
     void paintEvent(QPaintEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     bool event(QEvent *event) override;
-private:
+
+  private:
     struct Layout;
     Layout calculateLayout(int width) const;
     void updateLayout();
+    void requestCover();
+    QUrl _coverUrl;
     bool _compact = false; // 页面传入视口 md 断点，不根据卡片自身宽度推断。
     PostCardData _data;
     ImageRenderCache _cover;
+
+  private slots:
+    void onImageReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
