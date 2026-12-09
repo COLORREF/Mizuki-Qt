@@ -8,6 +8,20 @@ constexpr int SidebarWidth = 280;
 constexpr int Gap = 16;
 constexpr int CardPadding = 12;
 constexpr int CardRadius = 16;
+namespace Pagination
+{
+constexpr int PageSize = 8;
+constexpr int DesktopMinWidth = 640;
+constexpr int TargetSize = 48;
+constexpr int Radius = 12;
+constexpr int ArrowGap = 12;
+constexpr int NumberGap = 8;
+constexpr int EllipsisWidth = 24;
+constexpr qreal FontRem = 0.875;
+constexpr qreal IconRem = 1.5;
+constexpr int JumpWidthRem = 5;
+constexpr int AdjacentPages = 2;
+}
 namespace Banner
 {
 constexpr int TitleWeight = 700;

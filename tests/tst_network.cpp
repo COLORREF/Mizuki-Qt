@@ -24,6 +24,7 @@
 #include "Core/Theme/ThemeModeController.h"
 #include "Widgets/TypewriterLabel/TypewriterLabel.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
+#include "Widgets/Pagination/Pagination.h"
 #include "Core/SizeManager/SizeManager.h"
 #include "Widgets/BannerCarouselWidget/BannerCarouselWidget.h"
 #include <QTimer>
@@ -295,7 +296,7 @@ private slots:
             if (auto *stats = dynamic_cast<SiteStatsCard *>(child))
                 QCOMPARE(stats->items().first().value.toInt(), data.stats.posts);
         }
-        QCOMPARE(cards, qMin(10, int(data.posts.size())));
+        QCOMPARE(cards, qMin(UiMetrics::Pagination::PageSize, int(data.posts.size())));
         // 构造页面只读取普通图片，不再请求配置。
         for (const auto &request : m_server.requests.mid(requestsBefore)) QVERIFY(!request.endsWith(".json"));
         QVERIFY(page.grab().save("static-home-preview.png"));
@@ -343,6 +344,40 @@ private slots:
             QCOMPARE(subtitle->y() - title->geometry().bottom() - 1, qRound(metrics.bannerTextGap));
             QTest::qWait(100);
             QVERIFY(window.grab().save(QStringLiteral("banner-%1.png").arg(width)));
+        }
+    }
+
+    void paginationAcrossBreakpoints()
+    {
+        Widget window;
+        window.show();
+        auto *pager = window.findChild<Pagination *>();
+        QVERIFY(pager);
+        QCOMPARE(pager->totalPages(), 3);
+        auto *jump = pager->findChild<QAbstractButton *>("jumpPage");
+        auto *first = pager->findChild<QAbstractButton *>("page1");
+        QVERIFY(jump && first);
+        for (auto theme : {Theme::Light, Theme::Dark})
+        {
+            ThemeModeController::controller().setAppTheme(theme);
+            for (int width : {375, 767, 768, 1023, 1024, 1279, 1280, 1600})
+            {
+                window.resize(width, 900);
+                QCoreApplication::processEvents();
+                QTest::qWait(20);
+                const bool desktop = pager->width() >= UiMetrics::Pagination::DesktopMinWidth;
+                // 主题更新会重建页码，重新取得当前可见控件。
+                for (auto *button : pager->findChildren<QAbstractButton *>())
+                {
+                    if (button->isHidden() || !button->isVisibleTo(pager)) continue;
+                    const QRect bounds(button->mapTo(pager, QPoint()), button->size());
+                    QVERIFY2(bounds.left() >= 0 && bounds.right() < pager->width(), qPrintable(QString::number(width)));
+                    QVERIFY(button->height() >= 48 && button->width() >= 48);
+                }
+                QCOMPARE(jump->isVisibleTo(pager), !desktop);
+                const QString color = theme == Theme::Light ? "light" : "dark";
+                QVERIFY(pager->grab().save(QStringLiteral("pagination-%1-%2.png").arg(color).arg(width)));
+            }
         }
     }
 

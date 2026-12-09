@@ -25,7 +25,7 @@ class SiteStatsCard;
 class CalendarCard;
 class CategoryBar;
 class PostCard;
-class CardButton;
+class Pagination;
 
 // 首页视图：展示已加载的数据，直接处理分类选择和文章分页。
 // 构造时接收已加载的完整配置，图片请求和更新由各卡片自行处理。
@@ -37,6 +37,9 @@ class ContentWidget : public QWidget
     explicit ContentWidget(const Home::HomeData &data, QWidget *parent = nullptr);
     void applyLayout(const ResponsiveLayout::Metrics &metrics) const;
 
+  signals:
+    void pageChanged();
+
   protected:
     void paintEvent(QPaintEvent *event) override;
 
@@ -46,14 +49,14 @@ class ContentWidget : public QWidget
 
     void applyHome(const Home::HomeData &data);
     void selectCategory(const QString &id);
-    void showPosts(bool append = false);
+    void showPosts();
 
     void updateAnnouncement(const Home::Announcement &announcement);
     void updateDirectory(const Home::HomeData &data);
     void updateStats(const Home::Stats &stats);
     void updateCategoryBar(const Home::HomeData &data);
 
-    void rebuildPostCards(const QVector<Home::PostSummary> &items, bool append);
+    void rebuildPostCards(const QVector<Home::PostSummary> &items);
     PostCard *createPostCard(const Home::PostSummary &post);
     void updatePostStatus();
 
@@ -77,17 +80,14 @@ class ContentWidget : public QWidget
     QLabel *_statusLabel;
     QWidget *_postContainer;
     QVBoxLayout *_postLayout;
-    CardButton *_loadMoreButton;
+    Pagination *_pagination;
 
     SiteStatsCard *_statsCard;
     CalendarCard *_calendarCard;
 
     QVector<Home::PostSummary> _posts;
     QString _selectedCategoryId;
-    int _visiblePostCount = 0;
-    static constexpr int PageSize = 10;
-
-    bool _hasMore = false;
+    int _currentPage = 1;
 };
 
 #endif // MIZUKI_QT_CONTENTWIDGET_H

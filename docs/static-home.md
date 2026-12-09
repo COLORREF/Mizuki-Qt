@@ -64,6 +64,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 - `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，脚本根据发布目录 JSON 文件名更新其成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一追加 .json 后缀。
 - `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
 - `src/index/ContentWidget`：构造时接收完整配置并创建控件，保存文章索引和分类/分页展示状态，不请求或处理图片。
+- `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 每页展示8篇、切分类回到第一页，BasicFramework 在切页后将滚动位置移到文章区域。分页尺寸与页容量统一位于 UiMetrics::Pagination，字体随现有视口参数变化。
 - `src/Widgets/CalendarCard`：直接接收全部静态日历日期，自行切换月份并标记有文日期，不扫描文章或重新统计。
 - `src/Core/ResourceManager`：只通过 QNetworkAccessManager 异步下载字节，返回可取消的请求句柄，并通过 resourceFinished 信号通知结果/错误，不认识配置、字体、图片或 HomeData。
 - `src/Core/AppResources`：独立于窗口的应用级单例，负责配置解析、字体注册/应用和所有图片解码，持有 HomeData 和 BannerSources。initialize() 在加载中或已经就绪时不会重复下载，isReady() 表示状态，完成后发出 ready。requestImage() 委托 ResourceManager 下载，统一在槽函数中解码后发出 imageReady(requester, url, image)，不使用图片回调参数；请求者销毁时取消下载。

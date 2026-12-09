@@ -15,6 +15,7 @@
 #include <QGridLayout>
 #include <QPainter>
 #include <QResizeEvent>
+#include <QScrollBar>
 #include <QTextLayout>
 #include <QVBoxLayout>
 
@@ -112,6 +113,9 @@ void BasicFramework::initMainUI()
     _bannerTitle->setObjectName(QStringLiteral("bannerTitle"));
     _typewriterLabel = new TypewriterLabel(_bannerCarousel);
     _content = new ContentWidget(data, _scrollContent);
+    connect(_content, &ContentWidget::pageChanged, this, [this] {
+        verticalScrollBar()->setValue(_content->y());
+    });
     _wave = new WaveWidget(_bannerCarousel);
     _vboxLayout->setSpacing(0);
     _vboxLayout->setContentsMargins(0, 0, 0, 0);

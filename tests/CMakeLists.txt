@@ -34,6 +34,7 @@ set(TEST_SOURCES
         ${PROJECT_SOURCE_DIR}/src/Widgets/CardControls/CardButton.cpp
         ${PROJECT_SOURCE_DIR}/src/Widgets/PostCard/PostCard.cpp
         ${PROJECT_SOURCE_DIR}/src/Widgets/CategoryBar/CategoryBar.cpp
+        ${PROJECT_SOURCE_DIR}/src/Widgets/Pagination/Pagination.cpp
         ${PROJECT_SOURCE_DIR}/src/Widgets/SidebarCards/SidebarCards.cpp
         ${PROJECT_SOURCE_DIR}/src/Widgets/SeriesCard/SeriesCard.cpp
         ${PROJECT_SOURCE_DIR}/src/Widgets/CalendarCard/CalendarCard.cpp

@@ -10,10 +10,12 @@
 #include <QLabel>
 #include <QSignalSpy>
 #include <QSlider>
+#include <QLineEdit>
 #include <QtTest>
 
 #include "Core/Home/HomeTypes.h"
 #include "Core/SizeManager/ResponsiveLayout.h"
+#include "Widgets/Pagination/Pagination.h"
 #include "index/ContentWidget.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
 #include "Widgets/CalendarCard/CalendarCard.h"
@@ -76,6 +78,8 @@ private slots:
     void cardButtonResizesForDynamicLabels();
     void announcementActionLabelGetsUsableWidth();
     void localFilteringPaginationAndCalendar();
+    void paginationAdaptsToContainerAndJumpsToPage();
+    void paginationKeepsNumbersAfterChangingPage();
 };
 
 void TestHome::postCardReplacesDataAndKeepsCoverByIdentity()
@@ -403,12 +407,20 @@ void TestHome::localFilteringPaginationAndCalendar()
             if (dynamic_cast<PostCard *>(child) && !child->isHidden()) ++count;
         return count;
     };
-    QCOMPARE(visibleCards(), 10);
-    auto *more = findButton(&page, QStringLiteral("加载更多"));
-    QVERIFY(more);
-    more->click();
-    QCOMPARE(visibleCards(), 16);
-    QVERIFY(more->isHidden());
+    QCOMPARE(visibleCards(), 8);
+    auto *pager = page.findChild<Pagination *>();
+    QVERIFY(pager);
+    QCOMPARE(pager->totalPages(), 2);
+    auto *next = pager->findChild<QAbstractButton *>("nextPage");
+    QVERIFY(next);
+    next->click();
+    QCOMPARE(visibleCards(), 8);
+    QCOMPARE(pager->currentPage(), 2);
+    QVERIFY(!next->isEnabled());
+    QStringList ids;
+    for (auto *child : page.findChildren<QWidget *>())
+        if (auto *card = dynamic_cast<PostCard *>(child); card && !card->isHidden()) ids.append(card->data().id);
+    QCOMPARE(ids, (QStringList{"8", "9", "10", "11", "12", "13", "14", "15"}));
     auto *bar = page.findChild<CategoryBar *>();
     QVERIFY(bar);
     auto *category = findButton(bar, "B");
@@ -416,15 +428,16 @@ void TestHome::localFilteringPaginationAndCalendar()
     category->click();
     QCOMPARE(visibleCards(), 1);
     QCOMPARE(bar->selectedCategoryId(), QStringLiteral("b"));
-    QVERIFY(more->isHidden());
+    QVERIFY(pager->isHidden());
+    QCOMPARE(pager->currentPage(), 1);
     auto *calendar = page.findChild<CalendarCard *>();
     QVERIFY(calendar);
     calendar->setMonth(QDate(2026, 8, 1));
     auto *home = findButton(bar, QStringLiteral("首页"));
     QVERIFY(home);
     home->click();
-    QCOMPARE(visibleCards(), 10);
-    QVERIFY(!more->isHidden());
+    QCOMPARE(visibleCards(), 8);
+    QVERIFY(!pager->isHidden());
     QCOMPARE(calendar->month(), QDate(2026, 8, 1)); // 筛选和分页不改变日历。
     bool marked = false;
     for (auto *day : calendar->findChildren<QAbstractButton *>())
@@ -432,6 +445,91 @@ void TestHome::localFilteringPaginationAndCalendar()
     QVERIFY(marked);
     category->click();
     QCOMPARE(visibleCards(), 1); // 重复切换不残留其他分类卡片。
+}
+
+void TestHome::paginationAdaptsToContainerAndJumpsToPage()
+{
+    Pagination pager;
+    pager.setPage(1, 3);
+    pager.resize(640, 48);
+    pager.show();
+    QCoreApplication::processEvents();
+    auto *previous = pager.findChild<QAbstractButton *>("previousPage");
+    auto *next = pager.findChild<QAbstractButton *>("nextPage");
+    auto *jump = pager.findChild<QAbstractButton *>("jumpPage");
+    auto *editor = pager.findChild<QLineEdit *>("pageInput");
+    QVERIFY(previous && next && jump && editor);
+    QSignalSpy requests(&pager, &Pagination::pageRequested);
+    QVERIFY(!previous->isEnabled());
+    auto *second = pager.findChild<QAbstractButton *>("page2");
+    QVERIFY(second && second->isVisible());
+    second->click();
+    QCOMPARE(requests.takeFirst().first().toInt(), 2);
+    pager.setPage(2, 3);
+    pager.resize(639, 48);
+    QCoreApplication::processEvents();
+    QVERIFY(jump->isVisible());
+    QCOMPARE(jump->text(), QStringLiteral("2/3"));
+    jump->click();
+    QVERIFY(editor->isVisible());
+    QTest::keyClicks(editor, "3");
+    QTest::keyClick(editor, Qt::Key_Return);
+    QCOMPARE(requests.takeFirst().first().toInt(), 3);
+    pager.setPage(3, 3);
+    QVERIFY(!next->isEnabled());
+    jump->click();
+    QTest::keyClick(editor, Qt::Key_Escape);
+    QVERIFY(editor->isHidden());
+    QVERIFY(requests.isEmpty());
+    jump->click();
+    editor->setText("0");
+    QTest::keyClick(editor, Qt::Key_Return);
+    QVERIFY(editor->isHidden());
+    QVERIFY(requests.isEmpty());
+    jump->click();
+    editor->setText("0");
+    previous->setFocus();
+    QCoreApplication::processEvents();
+    QVERIFY(editor->isHidden());
+    QVERIFY(requests.isEmpty());
+    pager.setPage(10, 20);
+    pager.resize(640, 48);
+    QCoreApplication::processEvents();
+    QStringList pages;
+    for (auto *button : pager.findChildren<QAbstractButton *>())
+        if (button->isVisible() && button->isCheckable()) pages.append(button->text());
+    QCOMPARE(pages, (QStringList{"1", "8", "9", "10", "11", "12", "20"}));
+    for (auto *button : pager.findChildren<QAbstractButton *>())
+        if (button->isVisible()) QVERIFY(button->width() >= 48 && button->height() >= 48);
+    pager.setPage(1, 1);
+    QVERIFY(pager.isHidden());
+    pager.setPage(1, 0);
+    QVERIFY(pager.isHidden());
+}
+
+void TestHome::paginationKeepsNumbersAfterChangingPage()
+{
+    Pagination pager;
+    pager.resize(800, 48);
+    pager.setPage(1, 3);
+    connect(&pager, &Pagination::pageRequested, &pager, [&pager](int page) { pager.setPage(page, 3); });
+    pager.show();
+    QCoreApplication::processEvents();
+    auto numbersVisible = [&pager] {
+        int visible = 0;
+        for (auto *button : pager.findChildren<QAbstractButton *>())
+            if (button->isCheckable() && !button->isHidden() && !button->visibleRegion().isEmpty()) ++visible;
+        return visible == 3;
+    };
+    QVERIFY(numbersVisible());
+    for (const auto &name : {"page2", "nextPage", "previousPage", "page2"})
+    {
+        auto *button = pager.findChild<QAbstractButton *>(name);
+        QVERIFY(button);
+        QTest::mouseClick(button, Qt::LeftButton);
+        QCoreApplication::processEvents();
+        QVERIFY2(numbersVisible(), name); // 不借助窗口缩放恢复页码显示。
+    }
 }
 
 QTEST_MAIN(TestHome)

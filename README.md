@@ -55,7 +55,7 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 - 更完整的构建脚本和发布流程
 - WebAssembly 版本的实测验证（当前未验证）
 
-所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并追加 `.json` 后缀；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播控件自行获取地址表、预取和切组，后续请求不经过窗口。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面、文章封面和轮播图片均由对应控件调用 `AppResources::requestImage` 请求；`AppResources` 统一解码后发出 `imageReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。文章索引一次读取，按10篇在本地分页；切分类和日历切月不发送网络请求。
+所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并追加 `.json` 后缀；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播控件自行获取地址表、预取和切组，后续请求不经过窗口。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面、文章封面和轮播图片均由对应控件调用 `AppResources::requestImage` 请求；`AppResources` 统一解码后发出 `imageReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。文章索引一次读取，按8篇在本地分页，使用页码控件切页；容器宽度不足640px时使用可输入页码的紧凑模式；切分类和日历切月不发送网络请求。
 
 音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。系列、标签、归档目标页面尚未实现。资料、音乐、公告、分类、系列、标签位于左栏，站点统计与日历位于右栏，保留原有主题与响应式布局。
 

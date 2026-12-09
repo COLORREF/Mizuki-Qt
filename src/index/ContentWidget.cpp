@@ -7,9 +7,9 @@
 #include "Core/UiFont.h"
 #include "Widgets/AnnouncementCard/AnnouncementCard.h"
 #include "Widgets/CalendarCard/CalendarCard.h"
-#include "Widgets/CardControls/CardButton.h"
 #include "Widgets/CategoryBar/CategoryBar.h"
 #include "Widgets/MusicPlayerCard/MusicPlayerCard.h"
+#include "Widgets/Pagination/Pagination.h"
 #include "Widgets/PostCard/PostCard.h"
 #include "Widgets/ProfileCard/ProfileCard.h"
 #include "Widgets/SeriesCard/SeriesCard.h"
@@ -44,7 +44,7 @@ ContentWidget::ContentWidget(const Home::HomeData &data, QWidget *parent)
       _musicCard(new MusicPlayerCard(_leftBar)), _announcementCard(new AnnouncementCard(_leftBar)),
       _categoriesCard(new CategoriesCard({}, _leftBar)), _seriesCard(new SeriesCard({}, _leftBar)),
       _tagsCard(new TagsCard({}, _leftBar)), _categoryBar(new CategoryBar(_middleBar)), _statusBar(nullptr),
-      _statusLabel(nullptr), _postContainer(nullptr), _postLayout(nullptr), _loadMoreButton(nullptr),
+      _statusLabel(nullptr), _postContainer(nullptr), _postLayout(nullptr), _pagination(nullptr),
       _statsCard(new SiteStatsCard({}, _rightBar)), _calendarCard(new CalendarCard(_rightBar)),
       _posts(data.posts)
 {
@@ -135,10 +135,8 @@ void ContentWidget::buildUi()
     _postLayout = new QVBoxLayout(_postContainer);
     _postLayout->setContentsMargins(0, 0, 0, 0);
     _postLayout->setSpacing(UiMetrics::Gap);
-    _loadMoreButton = new CardButton(SvgIcon::Kind::Chevron, QStringLiteral("加载更多"),
-                                     CardButton::Style::TonalText, 32, _postContainer);
-    _loadMoreButton->setVisible(false);
-    _postLayout->addWidget(_loadMoreButton, 0, Qt::AlignHCenter);
+    _pagination = new Pagination(_postContainer);
+    _postLayout->addWidget(_pagination);
     _postLayout->addStretch();
     middle->addWidget(_postContainer);
     middle->addStretch();
@@ -185,9 +183,10 @@ void ContentWidget::connectInteractions()
         qInfo() << "标签筛选尚未实现:" << tagId;
     });
     connect(_tagsCard, &TagsCard::viewAllRequested, this, [] { qInfo() << "标签总览页尚未实现，暂不跳转"; });
-    connect(_loadMoreButton, &QAbstractButton::clicked, this, [this] {
-        if (_hasMore)
-            showPosts(true);
+    connect(_pagination, &Pagination::pageRequested, this, [this](int page) {
+        _currentPage = page;
+        showPosts();
+        emit pageChanged();
     });
     connect(_announcementCard, &AnnouncementCard::dismissRequested, this,
             [](const QString &announcementId) { qInfo() << "公告已在本次会话中关闭:" << announcementId; });
@@ -278,48 +277,39 @@ void ContentWidget::selectCategory(const QString &id)
     if (id == _selectedCategoryId)
         return;
     _selectedCategoryId = id;
+    _currentPage = 1;
     _categoryBar->setSelectedCategory(id);
     showPosts();
 }
 
-void ContentWidget::showPosts(bool append)
+void ContentWidget::showPosts()
 {
     QVector<Home::PostSummary> filtered;
     for (const auto &post : _posts)
         if (_selectedCategoryId.isEmpty() || post.category.id == _selectedCategoryId)
             filtered.append(post);
-    const int start = append ? _visiblePostCount : 0;
-    const auto next = filtered.sliced(start, qMin(PageSize, int(filtered.size()) - start));
-    _visiblePostCount = start + next.size();
-    _hasMore = _visiblePostCount < filtered.size();
-    rebuildPostCards(next, append);
+    const int pageSize = UiMetrics::Pagination::PageSize;
+    const int total = (filtered.size() + pageSize - 1) / pageSize;
+    _currentPage = qBound(1, _currentPage, qMax(1, total));
+    const int start = (_currentPage - 1) * pageSize;
+    rebuildPostCards(filtered.sliced(start, qMin(pageSize, int(filtered.size()) - start)));
+    _pagination->setPage(_currentPage, total);
     updatePostStatus();
 }
 
-void ContentWidget::rebuildPostCards(const QVector<Home::PostSummary> &items, bool append)
+void ContentWidget::rebuildPostCards(const QVector<Home::PostSummary> &items)
 {
-    if (!append)
+    // 保留分页控件和末尾伸缩项，每次只创建当前页文章。
+    while (_postLayout->count() > 2)
     {
-        // 只保留「加载更多」按钮和末尾伸缩项。
-        while (_postLayout->count() > 2)
-        {
-            QLayoutItem *item = _postLayout->takeAt(0);
-            if (QWidget *widget = item->widget())
-            {
-                widget->hide();
-                widget->deleteLater();
-            }
-            delete item;
-        }
+        auto *item = _postLayout->takeAt(0);
+        item->widget()->hide();
+        item->widget()->deleteLater();
+        delete item;
     }
-    int insertIndex = _postLayout->indexOf(_loadMoreButton);
-    if (insertIndex < 0)
-        insertIndex = 0;
-    for (const Home::PostSummary &post : items)
-    {
-        PostCard *card = createPostCard(post);
-        _postLayout->insertWidget(insertIndex++, card);
-    }
+    int index = 0;
+    for (const auto &post : items)
+        _postLayout->insertWidget(index++, createPostCard(post));
 }
 
 PostCard *ContentWidget::createPostCard(const Home::PostSummary &post)
@@ -349,7 +339,6 @@ void ContentWidget::updatePostStatus()
     const bool empty = _postLayout->count() <= 2;
     _statusLabel->setText(QStringLiteral("暂无文章"));
     _statusBar->setVisible(empty);
-    _loadMoreButton->setVisible(_hasMore);
 }
 
 void ContentWidget::paintEvent(QPaintEvent *event)
@@ -371,6 +360,7 @@ void ContentWidget::applyLayout(const ResponsiveLayout::Metrics &metrics) const
     for (QWidget *column : {_middleBar, _rightBar})
         column->layout()->setSpacing(metrics.gap);
     _postLayout->setSpacing(metrics.gap);
+    _pagination->applyLayout(metrics);
     _leftBar->setVisible(metrics.leftVisible);
     _rightBar->setVisible(metrics.rightVisible);
     // Below lg, Shirone places the primary sidebar after the main content.
