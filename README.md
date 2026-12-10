@@ -21,7 +21,7 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 
 ## 技术栈
 
-- C++17
+- C++20
 - Qt 6：Core、Gui、Widgets、Network、Svg
 - CMake 3.16+
 - Qt for WebAssembly
@@ -75,7 +75,6 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 │       ├── content/shirone/  # 文章、系列、瞬间与 config/ 私有配置源
 │       ├── requirements.txt
 │       └── www/              # 静态入口、图片、字体等公开资源
-├── tests/                    # Qt Test：静态配置、本地分页、控件与网络图片
 └── src/
     ├── Core/                 # 资源管理、主题控制、Home 数据层等核心模块
     ├── ImageProcessing/      # 图像处理相关代码
@@ -165,31 +164,7 @@ cmake --build build/desktop-msvc -j 4
 
 两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Django 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。桌面使用 MSVC，WASM 提供单线程和多线程两种构建。当前仓库不会提交 Python 运行时、CMake 构建目录、本地数据库和 WebAssembly 生成产物。
 
-### 测试
-
-静态生成脚本与静态文件访问测试：
-
-```powershell
-cd run/server
-.\.venv\Scripts\python -m unittest test_build_static
-.\.venv\Scripts\python manage.py test blog_backend
-```
-
-Qt 测试已拆为 `tests/` 独立 CMake 项目，不加入主项目的目标列表：
-
-```powershell
-.\run\test.ps1
-```
-
-脚本配置并构建到 `build/tests`，运行控件、网络与实际主程序资源加载测试。网络测试自带 HTTP 服务，无需 Django。
-也可以在单独的 CLion 窗口打开 `tests/CMakeLists.txt`。
-
-可选截图工具（需要启动静态服务）：
-
-```powershell
-.\run\test.ps1 -CaptureTool
-.\build\tests\capture_home.exe build/screenshots
-```
+测试目录、截图工具和校验脚本仅在本机保留，不纳入 Git 版本管理，也不参与主项目构建。
 
 主项目提供三个 CMake preset：`desktop-msvc`、`wasm-singlethread`、`wasm-multithread`。
 本机 CLion 运行列表保留 `MSVC Desktop` 和两个 `WASM` 入口，机器相关运行环境保存在不提交的 `.idea/runConfigurations`。WASM 入口绑定相应 profile，构建并发布到 `run/server/www` 后打开本机静态服务。

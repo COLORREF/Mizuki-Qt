@@ -113,3 +113,15 @@ opencv.js
 
 # Current WASM runtime published by CMake
 run/server/www/Mizuki-Qt.js
+
+# Variant-specific WASM deployment metadata and glue
+run/server/www/Mizuki-Qt-*.js
+run/server/www/wasm-build.json
+
+# Local-only tests, capture tools, and validation helpers
+/tests/
+/run/test.ps1
+/run/preset-env.ps1
+/run/check-wasm.py
+/run/server/test_*.py
+/run/server/blog_backend/tests.py

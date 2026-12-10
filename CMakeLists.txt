@@ -6,7 +6,7 @@ set(CMAKE_AUTOUIC ON)                                                   # 自动
 set(CMAKE_AUTOMOC ON)                                                   # 自动调用 moc 处理 Q_OBJECT 宏
 set(CMAKE_AUTORCC ON)                                                   # 自动编译 .qrc 资源文件
 
-set(CMAKE_CXX_STANDARD 17)                                              # 使用 C++17 标准
+set(CMAKE_CXX_STANDARD 20)                                              # 使用 C++20 标准
 set(CMAKE_CXX_STANDARD_REQUIRED ON)                                     # 编译器不支持则报错
 
 # ── Qt 依赖（所有平台通用） ───────────────────────────
@@ -40,38 +40,41 @@ function(mizuki_add_application)
     qt_add_resources(PROJECT_SOURCES "${PROJECT_SOURCE_DIR}/resource/rcc.qrc")
 
     qt_add_executable(Mizuki-Qt
-        MANUAL_FINALIZATION
-        ${PROJECT_SOURCES}
+            MANUAL_FINALIZATION
+            ${PROJECT_SOURCES}
     )
     target_include_directories(Mizuki-Qt PRIVATE "${PROJECT_SOURCE_DIR}/src")
     set_target_properties(Mizuki-Qt PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
     )
 
     target_link_libraries(Mizuki-Qt PRIVATE
-        Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Network
-        Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg
+            Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Network
+            Qt6::QuickWidgets Qt6::Concurrent Qt6::Svg
     )
-    if(EMSCRIPTEN)
+    if (EMSCRIPTEN)
         set_target_properties(Mizuki-Qt PROPERTIES QT_WASM_INITIAL_MEMORY "80MB")
-    endif()
+    endif ()
 
     # 所有 WASM 套件发布到同一静态目录，以最后一次构建为准。
-    if(EMSCRIPTEN)
-        set(MIZUKI_WASM_DEPLOY_DIR "${PROJECT_SOURCE_DIR}/run/server/www")
+    if (EMSCRIPTEN)
+        if (QT_FEATURE_thread)
+            set(MIZUKI_WASM_VARIANT multithread)
+        else ()
+            set(MIZUKI_WASM_VARIANT singlethread)
+        endif ()
+        set_target_properties(Mizuki-Qt PROPERTIES OUTPUT_NAME "Mizuki-Qt-${MIZUKI_WASM_VARIANT}")
         set(MIZUKI_WASM_COPY_COMMANDS
-                COMMAND ${CMAKE_COMMAND} -E make_directory
-                "${MIZUKI_WASM_DEPLOY_DIR}"
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_BINARY_DIR}/Mizuki-Qt.js"
-                "${CMAKE_BINARY_DIR}/Mizuki-Qt.wasm"
-                "${CMAKE_BINARY_DIR}/qtloader.js"
-                "${MIZUKI_WASM_DEPLOY_DIR}/"
-                COMMENT "Publishing WASM artifacts to ${MIZUKI_WASM_DEPLOY_DIR}"
+                COMMAND ${CMAKE_COMMAND}
+                "-DINPUT_DIR=${CMAKE_BINARY_DIR}"
+                "-DDEPLOY_DIR=${PROJECT_SOURCE_DIR}/run/server/www"
+                "-DVARIANT=${MIZUKI_WASM_VARIANT}"
+                -P "${PROJECT_SOURCE_DIR}/cmake/DeployWasm.cmake"
+                COMMENT "Publishing ${MIZUKI_WASM_VARIANT} WASM artifacts"
         )
         add_custom_command(TARGET Mizuki-Qt POST_BUILD ${MIZUKI_WASM_COPY_COMMANDS} VERBATIM)
         add_custom_target(deploy_wasm ALL ${MIZUKI_WASM_COPY_COMMANDS} DEPENDS Mizuki-Qt VERBATIM)
-    endif()
+    endif ()
 endfunction()
 
 add_subdirectory(resource/qml)

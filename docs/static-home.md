@@ -116,9 +116,6 @@ WASM 以入口页面所在目录为资源基址，支持 GitHub Pages 的 `/仓�
 
 ## 验证
 
-```powershell
-python -m unittest test_build_static
-python manage.py test blog_backend
-```
+测试与校验脚本仅在本机保留，不随仓库发布。
 
 Qt 测试覆盖本地分类/分页/日历、静态 JSON 子目录访问、配置失败后的重试、配置和字体并行加载、控件自行请求图片、图片结果归属与旧结果过滤、请求者销毁时取消下载，以及原有控件行为。两种 WASM 套件已通过本机 Django + Edge 启动和交互检查，范围与限制见 [WASM 实测记录](wasm.md)。
