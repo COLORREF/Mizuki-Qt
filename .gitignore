@@ -110,3 +110,6 @@ desktop.ini
 
 opencv.js
 /tools
+
+# Current WASM runtime published by CMake
+run/server/www/Mizuki-Qt.js

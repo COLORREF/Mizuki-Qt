@@ -92,7 +92,7 @@ cd run/server
 .\.venv\Scripts\python build_static.py
 ```
 
-导出 JSON 位于 `run/server/www/config/`，手工维护的 `banner.json`、`fonts.json` 也在该目录；图片和字体仍位于 `www/Images/`、`www/font/`。WASM 构建脚本为每个套件生成独立的 `build/wasm-<kit>/site/` 完整站点。只发布完整站点目录，不要发布原稿目录。修改内容或图片后重新运行脚本并部署即可，无需重编译 Qt；定时发布内容需在发布时间重新生成并部署。
+导出 JSON 位于 `run/server/www/config/`，手工维护的 `banner.json`、`fonts.json` 也在该目录；图片和字体仍位于 `www/Images/`、`www/font/`。WASM 构建脚本将运行时发布到同一个 `run/server/www/` 完整站点，以最后一次构建为准。只发布完整站点目录，不要发布原稿目录。修改内容或图片后重新运行脚本并部署即可，无需重编译 Qt；定时发布内容需在发布时间重新生成并部署。
 
 WASM 从入口页面目录读取相对路径，兼容 GitHub Pages 项目子目录；桌面开发默认访问 `http://localhost:8000/`。Django 不再提供首页业务 API；多线程 WASM 需要带跨源隔离响应头的托管服务。
 
@@ -149,10 +149,8 @@ cmake --build cmake-build-release -j 4
 构建并托管 WebAssembly（Emscripten 5.0.5 已安装于 `D:/ProgramFiles/emsdk`）：
 
 ```powershell
-.\run\build-wasm.ps1 -Kit all
-# 在两个终端分别运行
-.\run\serve-wasm.ps1 -Kit singlethread  # http://127.0.0.1:8001/
-.\run\serve-wasm.ps1 -Kit multithread   # http://127.0.0.1:8002/
+.\run\build-wasm.ps1
+.\run\serve-wasm.ps1  # http://127.0.0.1:8000/，桌面端和 WASM 共用
 ```
 
 两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Django 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。Windows 可使用 MSVC 或 MinGW 构建。当前仓库不会提交 Python 运行时、CMake 构建目录、本地数据库和 WebAssembly 生成产物。

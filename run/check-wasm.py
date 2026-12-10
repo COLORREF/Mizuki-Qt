@@ -33,6 +33,6 @@ def check(base):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('urls', nargs='*', default=['http://127.0.0.1:8001', 'http://127.0.0.1:8002'])
+    parser.add_argument('urls', nargs='*', default=['http://127.0.0.1:8000'])
     for url in parser.parse_args().urls:
         check(url)

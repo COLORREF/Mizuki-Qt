@@ -70,9 +70,9 @@ if(MIZUKI_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-# Each build has its own publish directory, so kits never overwrite each other.
+# 所有 WASM 套件发布到同一静态目录，以最后一次构建为准。
 if(EMSCRIPTEN)
-    set(MIZUKI_WASM_DEPLOY_DIR "${CMAKE_BINARY_DIR}/site" CACHE PATH "WASM publish directory")
+    set(MIZUKI_WASM_DEPLOY_DIR "${PROJECT_SOURCE_DIR}/run/server/www")
     add_custom_command(TARGET Mizuki-Qt POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory
             "${MIZUKI_WASM_DEPLOY_DIR}"
@@ -81,9 +81,6 @@ if(EMSCRIPTEN)
             "${CMAKE_BINARY_DIR}/Mizuki-Qt.wasm"
             "${CMAKE_BINARY_DIR}/qtloader.js"
             "${MIZUKI_WASM_DEPLOY_DIR}/"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${PROJECT_SOURCE_DIR}/run/server/www/index.html"
-            "${MIZUKI_WASM_DEPLOY_DIR}/index.html"
             COMMENT "Publishing WASM artifacts to ${MIZUKI_WASM_DEPLOY_DIR}"
     )
 endif()

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('singlethread', 'multithread', 'all')][string]$Kit = 'all',
+    [ValidateSet('singlethread', 'multithread')][string]$Kit = 'multithread',
     [string]$QtRoot = 'D:\ProgramFiles\Qt\6.12.1',
     [string]$EmsdkRoot = 'D:\ProgramFiles\emsdk',
     [string]$HostQt = '',
@@ -28,27 +28,18 @@ if ($LASTEXITCODE -or ($version -join "`n") -notmatch '\b5\.0\.5\b') {
 }
 $ninja = Join-Path (Split-Path $QtRoot -Parent) 'Tools\Ninja\ninja.exe'
 if (!(Test-Path $ninja)) { $ninja = (Get-Command ninja -ErrorAction Stop).Source }
-$kits = if ($Kit -eq 'all') { @('singlethread', 'multithread') } else { @($Kit) }
+$kits = @($Kit)
 foreach ($variant in $kits) {
     $qtKit = Join-Path $QtRoot "wasm_$variant"
     $build = Join-Path $repo "build\wasm-$variant"
-    $site = Join-Path $build 'site'
+    $site = Join-Path $PSScriptRoot 'server\www'
     & cmake -S $repo -B $build -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" `
         "-DCMAKE_TOOLCHAIN_FILE=$qtKit/lib/cmake/Qt6/qt.toolchain.cmake" `
         "-DQT_HOST_PATH=$HostQt" "-DCMAKE_PREFIX_PATH=$qtKit" `
-        '-DCMAKE_BUILD_TYPE=Release' '-DMIZUKI_BUILD_TESTS=OFF' "-DMIZUKI_WASM_DEPLOY_DIR=$site"
+        '-DCMAKE_BUILD_TYPE=Release' '-DMIZUKI_BUILD_TESTS=OFF'
     if ($LASTEXITCODE) { throw "Configure failed: $variant" }
     & cmake --build $build --parallel $Jobs
     if ($LASTEXITCODE) { throw "Build failed: $variant" }
-    # Remove the previous flat configuration layout from this known publish root.
-    Get-ChildItem (Join-Path $PSScriptRoot 'server\www\config') -Filter '*.json' | ForEach-Object {
-        $legacy = Join-Path $site $_.Name
-        if (Test-Path -LiteralPath $legacy) { Remove-Item -LiteralPath $legacy }
-    }
-    # Publish only public inputs; no private content sources or Python files.
-    Get-ChildItem (Join-Path $PSScriptRoot 'server\www') | Where-Object {
-        $_.PSIsContainer -or $_.Extension -eq '.json' -or $_.Name -eq 'index.html'
-    } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $site -Recurse -Force }
     & $Python "$PSScriptRoot\server\build_static.py" --output $site
     if ($LASTEXITCODE) { throw "Static export failed: $variant" }
     Write-Host "Published $variant -> $site"

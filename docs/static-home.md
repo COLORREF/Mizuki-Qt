@@ -107,9 +107,10 @@ python -m http.server 8000 --directory www
 # 或 python manage.py runserver 0.0.0.0:8000
 ```
 
-上面的命令可预览共享资源；多线程 WASM 需要跨源隔离响应头。完整 WASM 构建使用仓库根目录的 `run/build-wasm.ps1`，分别输出 `build/wasm-singlethread/site/` 和 `build/wasm-multithread/site/`。用 `run/serve-wasm.ps1 -Kit singlethread` 或 `-Kit multithread` 启动 Django 预览。安装与测试步骤见 [WASM 说明](wasm.md)。
-
-部署时只上传对应 `site/`（包含 Qt WASM 的 HTML、JS、WASM、JSON、图片和字体），不要上传 `content/` 原稿目录。运行导出脚本后内容更新无需重新编译程序。
+本机统一使用 `run/server/www/` 和8000端口。仓库根目录执行 `run/build-wasm.ps1`
+默认编译多线程 WASM，CMake 自动将 JS、WASM、qtloader 复制到 `www/`，覆盖上次产物。
+执行 `run/serve-wasm.ps1` 启动 Django 静态预览，桌面端也从该服务读取资源。
+完整步骤见 [WASM 说明](wasm.md)。发布时上传 `www/`，不上传 Django 或原稿目录。
 
 WASM 以入口页面所在目录为资源基址，支持 GitHub Pages 的 `/仓库名/` 子目录。桌面开发默认访问 `http://localhost:8000/`。音乐目前仍只展示信息和本地 UI 状态；文章正文渲染、音频播放和目标页面导航待后续开发。
 
