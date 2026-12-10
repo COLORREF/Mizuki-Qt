@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_SIDEBARCARDS_H
+#define MIZUKI_QT_SIDEBARCARDS_H
 #include "Widgets/MizukiCard/MizukiCard.h"
 #include <QStringList>
 #include <QList>
@@ -89,3 +90,5 @@ private:
     void rebuild();
     QList<TagItem> _tags;
 };
+
+#endif // MIZUKI_QT_SIDEBARCARDS_H

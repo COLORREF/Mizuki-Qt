@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/19.
 //
 
-#ifndef GITHUBPAGE_TYPEWRITERLABEL_H
-#define GITHUBPAGE_TYPEWRITERLABEL_H
+#ifndef MIZUKI_QT_TYPEWRITERLABEL_H
+#define MIZUKI_QT_TYPEWRITERLABEL_H
 #include "BannerTextLabel.h"
 #include <QStringList>
 #include <QTimer>
@@ -53,4 +53,4 @@ private:
     int _pauseMs = 2000;
 };
 
-#endif // GITHUBPAGE_TYPEWRITERLABEL_H
+#endif // MIZUKI_QT_TYPEWRITERLABEL_H

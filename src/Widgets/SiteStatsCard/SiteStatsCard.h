@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_SITESTATSCARD_H
+#define MIZUKI_QT_SITESTATSCARD_H
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include "Widgets/SvgIcon/SvgIcon.h"
 
@@ -29,3 +30,5 @@ private:
 
     QList<SiteStatsItem> _items;
 };
+
+#endif // MIZUKI_QT_SITESTATSCARD_H

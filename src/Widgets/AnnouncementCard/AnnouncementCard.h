@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_ANNOUNCEMENTCARD_H
+#define MIZUKI_QT_ANNOUNCEMENTCARD_H
 #include "Widgets/SidebarCards/SidebarCards.h"
 
 class QLabel;
@@ -42,3 +43,5 @@ private:
     QString _dismissedId;
     bool _enabled = false;
 };
+
+#endif // MIZUKI_QT_ANNOUNCEMENTCARD_H

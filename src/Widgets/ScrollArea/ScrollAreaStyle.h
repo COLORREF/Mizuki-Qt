@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/13.
 //
 
-#ifndef GITHUBPAGE_SCROLLAREASTYLE_H
-#define GITHUBPAGE_SCROLLAREASTYLE_H
+#ifndef MIZUKI_QT_SCROLLAREASTYLE_H
+#define MIZUKI_QT_SCROLLAREASTYLE_H
 
 #include <QProxyStyle>
 class QScrollArea;
@@ -21,4 +21,4 @@ public:
 };
 
 
-#endif //GITHUBPAGE_SCROLLAREASTYLE_H
+#endif //MIZUKI_QT_SCROLLAREASTYLE_H

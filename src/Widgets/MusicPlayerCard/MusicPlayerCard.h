@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_MUSICPLAYERCARD_H
+#define MIZUKI_QT_MUSICPLAYERCARD_H
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include <QPixmap>
 #include <QUrl>
@@ -54,3 +55,5 @@ class MusicPlayerCard : public SidebarCard
   private slots:
     void onImageReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
+
+#endif // MIZUKI_QT_MUSICPLAYERCARD_H

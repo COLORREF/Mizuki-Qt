@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/12.
 //
 
-#ifndef GITHUBPAGE_BASICFRAMEWORK_H
-#define GITHUBPAGE_BASICFRAMEWORK_H
+#ifndef MIZUKI_QT_BASICFRAMEWORK_H
+#define MIZUKI_QT_BASICFRAMEWORK_H
 
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include <QLabel>
@@ -42,4 +42,4 @@ class BasicFramework : public ScrollArea
     void initMainUI();
 };
 
-#endif // GITHUBPAGE_BASICFRAMEWORK_H
+#endif // MIZUKI_QT_BASICFRAMEWORK_H

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_POSTCARD_H
+#define MIZUKI_QT_POSTCARD_H
 #include "ImageProcessing/ImageRenderCache.h"
 #include "Widgets/MizukiCard/MizukiCard.h"
 #include <QStringList>
@@ -58,3 +59,5 @@ class PostCard : public MizukiCard
   private slots:
     void onImageReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
+
+#endif // MIZUKI_QT_POSTCARD_H

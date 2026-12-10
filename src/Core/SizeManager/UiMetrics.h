@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_UIMETRICS_H
+#define MIZUKI_QT_UIMETRICS_H
 #include <QtGlobal>
 // Shared visual tokens; independent of viewport breakpoints.
 namespace UiMetrics
@@ -36,3 +37,5 @@ constexpr int ShadowOffsetY = 2;
 constexpr int ShadowBlur = 12;
 } // namespace Banner
 } // namespace UiMetrics
+
+#endif // MIZUKI_QT_UIMETRICS_H

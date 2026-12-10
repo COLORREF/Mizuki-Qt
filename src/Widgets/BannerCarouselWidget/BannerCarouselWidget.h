@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_BANNERCAROUSELWIDGET_H
+#define MIZUKI_QT_BANNERCAROUSELWIDGET_H
 #include "ImageProcessing/ImageRenderCache.h"
 #include <QList>
 #include <QNetworkReply>
@@ -62,3 +63,5 @@ class BannerCarouselWidget : public QWidget
     QVariantAnimation _zoom;    // 当前图缓慢放大
     qreal _previousScale = 1.0; // 淡出时保留旧图的放大位置
 };
+
+#endif // MIZUKI_QT_BANNERCAROUSELWIDGET_H

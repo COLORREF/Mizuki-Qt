@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_PAGINATION_H
+#define MIZUKI_QT_PAGINATION_H
 #include "Core/SizeManager/ResponsiveLayout.h"
 #include <QWidget>
 
@@ -48,3 +49,5 @@ class Pagination : public QWidget
     int _total = 0;
     int _rem = 16;
 };
+
+#endif // MIZUKI_QT_PAGINATION_H

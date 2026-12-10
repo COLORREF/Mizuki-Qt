@@ -1,5 +1,5 @@
-#ifndef WIDGET_H
-#define WIDGET_H
+#ifndef MIZUKI_QT_WIDGET_H
+#define MIZUKI_QT_WIDGET_H
 
 #include "index/BasicFramework.h"
 
@@ -19,4 +19,4 @@ class Widget : public BasicFramework
     void resizeEvent(QResizeEvent *event) override;
 };
 
-#endif // WIDGET_H
+#endif // MIZUKI_QT_WIDGET_H

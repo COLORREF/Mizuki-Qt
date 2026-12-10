@@ -1,5 +1,5 @@
-﻿#ifndef FIMAGE_H
-#define FIMAGE_H
+﻿#ifndef MIZUKI_QT_FIMAGE_H
+#define MIZUKI_QT_FIMAGE_H
 #include <QImage>
 #include <QtMath>
 
@@ -134,4 +134,4 @@ private:
     bool ensureProcessable();
 };
 
-#endif // FIMAGE_H
+#endif // MIZUKI_QT_FIMAGE_H

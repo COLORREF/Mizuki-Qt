@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_CALENDARCARD_H
+#define MIZUKI_QT_CALENDARCARD_H
 #include "Core/Home/HomeTypes.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
 #include <QDate>
@@ -25,3 +26,5 @@ class CalendarCard : public SidebarCard
   private:
     CalendarView *_view;
 };
+
+#endif // MIZUKI_QT_CALENDARCARD_H

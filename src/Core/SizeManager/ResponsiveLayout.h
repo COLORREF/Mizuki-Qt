@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_RESPONSIVELAYOUT_H
+#define MIZUKI_QT_RESPONSIVELAYOUT_H
 #include "UiMetrics.h"
 #include <QSize>
 #include <QtMath>
@@ -66,3 +67,5 @@ inline ResponsiveLayout::Metrics layoutForViewport(QSize viewport)
                                                 : qRound(qBound(width < 480 ? 40.0 : 48.0, viewport.height() * 0.08, 72.0));
     return result;
 }
+
+#endif // MIZUKI_QT_RESPONSIVELAYOUT_H

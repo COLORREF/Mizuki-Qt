@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_SVGICON_H
+#define MIZUKI_QT_SVGICON_H
 #include <QColor>
 #include <QRectF>
 #include <QString>
@@ -39,3 +40,5 @@ public:
     static QString resourcePath(Kind icon);
     static void paint(QPainter &painter, Kind icon, const QRectF &rect, QColor color);
 };
+
+#endif // MIZUKI_QT_SVGICON_H

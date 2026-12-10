@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_CATEGORYBAR_H
+#define MIZUKI_QT_CATEGORYBAR_H
 #include "Widgets/MizukiCard/MizukiCard.h"
 #include "Widgets/SidebarCards/SidebarCards.h"
 
@@ -37,3 +38,5 @@ private:
     QList<QAbstractButton *> _categoryPills;
     QString _selectedId;
 };
+
+#endif // MIZUKI_QT_CATEGORYBAR_H

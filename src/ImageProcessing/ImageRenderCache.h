@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_IMAGERENDERCACHE_H
+#define MIZUKI_QT_IMAGERENDERCACHE_H
 #include "ImageScaler.h"
 #include <QPixmap>
 // One GUI-thread image slot. The widget owns scheduling and debounce.
@@ -17,3 +18,5 @@ private:
     ImageScaler::Fit _fit = ImageScaler::Fit::Cover;
     QPointF _position;
 };
+
+#endif // MIZUKI_QT_IMAGERENDERCACHE_H

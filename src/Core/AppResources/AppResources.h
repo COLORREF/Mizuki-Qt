@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_APPRESOURCES_H
+#define MIZUKI_QT_APPRESOURCES_H
 #include "AppResourceTypes.h"
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourcePath.h"
@@ -72,3 +73,5 @@ private:
     bool _loading = false;
     bool _ready = false;
 };
+
+#endif // MIZUKI_QT_APPRESOURCES_H

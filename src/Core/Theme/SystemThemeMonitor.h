@@ -1,5 +1,5 @@
-#ifndef SYSTEMTHEMEMONITOR_H
-#define SYSTEMTHEMEMONITOR_H
+#ifndef MIZUKI_QT_SYSTEMTHEMEMONITOR_H
+#define MIZUKI_QT_SYSTEMTHEMEMONITOR_H
 
 #include <QObject>
 #include "Core/Defs.h"
@@ -76,4 +76,4 @@ private:
 #endif
 };
 
-#endif // SYSTEMTHEMEMONITOR_H
+#endif // MIZUKI_QT_SYSTEMTHEMEMONITOR_H

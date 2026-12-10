@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/12.
 //
 
-#ifndef GITHUBPAGE_SCROLLAREA_H
-#define GITHUBPAGE_SCROLLAREA_H
+#ifndef MIZUKI_QT_SCROLLAREA_H
+#define MIZUKI_QT_SCROLLAREA_H
 
 
 #include <QScrollArea>
@@ -18,4 +18,4 @@ public:
 };
 
 
-#endif //GITHUBPAGE_SCROLLAREA_H
+#endif //MIZUKI_QT_SCROLLAREA_H

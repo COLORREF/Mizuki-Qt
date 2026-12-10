@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_UIFONT_H
+#define MIZUKI_QT_UIFONT_H
 #include <QFont>
 #include <QPaintDevice>
 #include <QStringList>
@@ -24,3 +25,5 @@ inline QFont make(qreal pixels, QFont::Weight weight, const QPaintDevice *device
     return font;
 }
 } // namespace UiFont
+
+#endif // MIZUKI_QT_UIFONT_H

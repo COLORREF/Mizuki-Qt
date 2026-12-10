@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_BANNERTEXTLABEL_H
+#define MIZUKI_QT_BANNERTEXTLABEL_H
 #include <QEvent>
 #include <QLabel>
 #include <QPainter>
@@ -84,3 +85,5 @@ class BannerTextLabel : public QLabel
   private:
     qreal _lineHeight = 0;
 };
+
+#endif // MIZUKI_QT_BANNERTEXTLABEL_H

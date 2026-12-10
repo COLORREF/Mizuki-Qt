@@ -1,5 +1,5 @@
-﻿#ifndef THEMEMODECONTROLLER_H
-#define THEMEMODECONTROLLER_H
+﻿#ifndef MIZUKI_QT_THEMEMODECONTROLLER_H
+#define MIZUKI_QT_THEMEMODECONTROLLER_H
 
 #include <QObject>
 #include "Core/Defs.h"
@@ -52,4 +52,4 @@ private:
     bool _is_follow_system = true;
 };
 
-#endif // THEMEMODECONTROLLER_H
+#endif // MIZUKI_QT_THEMEMODECONTROLLER_H

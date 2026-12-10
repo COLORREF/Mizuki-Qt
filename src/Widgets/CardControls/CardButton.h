@@ -1,4 +1,5 @@
-#pragma once
+#ifndef MIZUKI_QT_CARDBUTTON_H
+#define MIZUKI_QT_CARDBUTTON_H
 #include <QAbstractButton>
 #include "Widgets/SvgIcon/SvgIcon.h"
 
@@ -21,3 +22,5 @@ private:
     SvgIcon::Kind _icon;
     Style _style;
 };
+
+#endif // MIZUKI_QT_CARDBUTTON_H

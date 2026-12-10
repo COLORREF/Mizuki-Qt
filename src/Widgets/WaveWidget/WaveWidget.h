@@ -2,8 +2,8 @@
 // Created by TX on 2026/6/17.
 //
 
-#ifndef GITHUBPAGE_WAVEWIDGET_H
-#define GITHUBPAGE_WAVEWIDGET_H
+#ifndef MIZUKI_QT_WAVEWIDGET_H
+#define MIZUKI_QT_WAVEWIDGET_H
 #include <QElapsedTimer>
 #include <QPixmap>
 #include <QTimer>
@@ -41,4 +41,4 @@ private:
     bool _compact = false;
 };
 
-#endif // GITHUBPAGE_WAVEWIDGET_H
+#endif // MIZUKI_QT_WAVEWIDGET_H

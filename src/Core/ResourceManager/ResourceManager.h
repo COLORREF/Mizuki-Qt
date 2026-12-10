@@ -1,5 +1,5 @@
-#ifndef RESOURCEMANAGER_H
-#define RESOURCEMANAGER_H
+#ifndef MIZUKI_QT_RESOURCEMANAGER_H
+#define MIZUKI_QT_RESOURCEMANAGER_H
 #include <QObject>
 #include <QUrl>
 class QNetworkAccessManager;
