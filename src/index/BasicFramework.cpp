@@ -83,6 +83,7 @@ void BasicFramework::applyLayout(const ResponsiveLayout::Metrics &metrics)
         return;
     _bannerCarousel->setFixedHeight(metrics.bannerHeight);
     _content->applyLayout(metrics);
+    _wave->setCompact(metrics.compactPostCards);
     _wave->setFixedHeight(metrics.waveHeight);
     _wave->setAnimationEnabled(metrics.waveHeight > 0);
     _bannerTitle->setFont(

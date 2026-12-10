@@ -1,168 +1,137 @@
-
-//
 // Created by TX on 2026/6/17.
-//
 
 #include "WaveWidget.h"
 #include <QPainter>
 #include <QPainterPath>
-
+#include <QtMath>
+#include <cmath>
 #include "Core/Paltette/Palette.h"
 
+// 参考 Shirone BannerWaves.astro：viewBox="0 0 240 42"，SVG 宽112%、左右各溢出6%。
+// haze / far / middle / near 使用 A / B / A / B 波形，交替向右、向左流动。
+namespace {
+constexpr qreal Period = 128.0; // SVG 坐标中的波长，不是控件逻辑像素。
+constexpr qreal Duration[] = {7000, 10000, 13000, 18000}; // 各层周期，单位 ms。
+constexpr qreal LayerY[] = {0, 4, 8, 12}; // SVG 单位的纵向平移，随 viewBox 一起缩放。
+}
 
-constexpr int SamplingAccuracy = 1; // 采样间隔(px)，1=最精细，值越大越粗糙
-constexpr qreal PI_4 = 4 * M_PI; // 4π，用于计算正弦周期 (2π / (4π/2w) = w)
-
-// ─────────────────────────────────────────────
-// 4 层波浪参数表（下标 0~3 对应 Layer 1~4）
-// 参考 Mizuki 博客 SVG: viewBox="0 20 150 32"
-//   第1层 y-offset=0  opacity=0.25  duration=7s   delay=-2s
-//   第2层 y-offset=3  opacity=0.50  duration=10s  delay=-3s
-//   第3层 y-offset=5  opacity=0.75  duration=13s  delay=-4s
-//   第4层 y-offset=7  opacity=1.0   duration=20s  delay=-5s
-// ─────────────────────────────────────────────
-constexpr qreal Duration[] = {7000.0, 10000.0, 13000.0, 20000.0}; // 动画周期(ms)
-constexpr int Delay[] = {2000, 3000, 4000, 5000}; // 负延迟(ms)，模拟 CSS animation-delay
-constexpr qreal OffsetRatio[] = {0.0, 3.0 / 32.0, 5.0 / 32.0, 7.0 / 32.0}; // y 偏移 / viewBox 高度(32)
-constexpr qreal RemainingRatio[] = {1.0, 29.0 / 32.0, 27.0 / 32.0, 25.0 / 32.0}; // 剩余高度占比 = 1 - offsetRatio
-constexpr qreal Alpha[] = {0.25, 0.50, 0.75, 1.0}; // 透明度
-
-
-WaveWidget::WaveWidget(QWidget *parent) :
-    QWidget(parent)
+WaveWidget::WaveWidget(QWidget *parent) : QWidget(parent)
 {
+    setAttribute(Qt::WA_TransparentForMouseEvents);
     _resizeTimer.setSingleShot(true);
     _resizeTimer.setInterval(100);
     connect(&_resizeTimer, &QTimer::timeout, this, &WaveWidget::restartCurrentAnimation);
-
-    hide(); // 等待首次统一尺寸通知，避免窄屏启动时构建波浪缓存
-#ifdef Q_OS_WIN
-    _tickTimer.setInterval(17); // ~58fps
-#endif
 #ifdef __EMSCRIPTEN__
-    _tickTimer.setInterval(30); // ~33fps，平衡流畅度与 WASM 性能
+    _tickTimer.setInterval(30);
+#else
+    _tickTimer.setInterval(17);
 #endif
-
     connect(&_tickTimer, &QTimer::timeout, this, &WaveWidget::recalcOffsets);
-
-    // _debounceTimer.setSingleShot(true);
-    // _debounceTimer.setInterval(100); // resize 停止后等 100ms 再重建，避免连续 resize 反复渲
-    // connect(&_debounceTimer, &QTimer::timeout, this, &WaveWidget::restartCurrentAnimation);
-
-    updateFillColors();
     connect(&Palette::instance(), &Palette::appColorChange, this, &WaveWidget::updateFillColors);
+    hide(); // 等待首次统一尺寸通知后启用，避免提前生成无效缓存。
+    updateFillColors();
 }
 
-// =============================================================================
-// 颜色更新 — 主题 / 色相切换时调用
-// =============================================================================
-// PageBg + 独立透明度 Alpha[i]
+void WaveWidget::setCompact(bool compact)
+{
+    if (_compact == compact) return;
+    _compact = compact;
+    updateFillColors();
+}
+
 void WaveWidget::updateFillColors()
 {
+    // 移动端只降低 haze / far 的透明度；middle / near 与桌面保持一致。
     const QColor base = Palette::instance()[ColorRole::PageBg];
-
-    for (int i = 0; i < 4; ++i)
-        _colors[i] = QColor(base.red(), base.green(), base.blue(), qRound(255 * Alpha[i]));
-
-    renderLayer(); // 重渲 Pixmap
+    const qreal alpha[] = {_compact ? 0.18 : 0.25, _compact ? 0.36 : 0.48, 0.72, 1.0};
+    for (int i = 0; i < 4; ++i) {
+        _colors[i] = base;
+        _colors[i].setAlphaF(alpha[i]);
+    }
+    renderLayer();
     update();
-}
-
-// =============================================================================
-// 单层路径构建 → Pixmap 渲染
-// =============================================================================
-//   offsetRatio  : 波峰起点占 widget 高度的比例（如 0.21875 = 7/32）
-//   remainingRatio: 波谷到 widget 底部的剩余比例，决定振幅
-//   波峰 y = h * offsetRatio, 波谷 y = h, 正弦中心 = (波峰+波谷)/2
-void WaveWidget::pathsToPixmap(const qreal offsetRatio, const qreal remainingRatio, const QColor &color, QPixmap &pixmap) const
-{
-    const int w = width();
-    const int h = height();
-    const int w_2 = w * 2; // 路径宽度 = 2 倍可视宽度，包含两个正弦周期
-
-    // ── 构建 QPainterPath ──
-    QPainterPath path;
-    const int amplitude = qRound(h * remainingRatio / 2); // 正弦半振幅
-    const int yOffset = qRound(h * offsetRatio + amplitude); // 正弦中心线 y 坐标
-
-    path.moveTo(0, amplitude); // 起点：左边缘在振幅高度
-    for (int i = SamplingAccuracy; i <= w_2; i += SamplingAccuracy)
-        path.lineTo(i, amplitude * qSin(PI_4 / w_2 * i) + yOffset);
-
-    // sin 周期: 2π / (4π/2w) = w，路径宽度 2w 恰好包含两个完整周期
-    path.lineTo(w_2, h); // 右下角
-    path.lineTo(0, h); // 左下角（充填区域底部）
-    path.closeSubpath(); // 闭合回到起点
-
-    // ── 渲染到透明底 QPixmap ──
-    pixmap = QPixmap(w_2, h);
-    pixmap.fill(Qt::GlobalColor::transparent);
-    QPainter p(&pixmap);
-    p.setRenderHint(QPainter::RenderHint::Antialiasing); // 渲染时抗锯齿，后续 drawPixmap 跳过
-    p.fillPath(path, color); // 含 alpha 的颜色直接填充
 }
 
 void WaveWidget::renderLayer()
 {
-    if (!_desktopEnabled)
-        return;
-    for (int i = 0; i < 4; ++i) // 4 层全部渲染到 Pixmap
-        pathsToPixmap(OffsetRatio[i], RemainingRatio[i], _colors[i], _pixmaps[i]);
+    if (!_animationEnabled || width() <= 0 || height() <= 0) return;
+    const qreal sx = width() * 1.12 / 240.0;
+    const qreal dpr = devicePixelRatioF();
+    // 额外保留一个周期供平移，末尾多留2px消除取整产生的空隙。
+    const int cacheWidth = qCeil(width() * 1.12 + Period * sx) + 2;
+    for (int i = 0; i < 4; ++i) {
+        auto &pixmap = _pixmaps[i];
+        pixmap = QPixmap(qCeil(cacheWidth * dpr), qCeil(height() * dpr));
+        pixmap.setDevicePixelRatio(dpr); // 物理像素缓存，绘制时仍使用逻辑像素坐标。
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(sx, height() / 42.0);
+        painter.translate(0, LayerY[i] + 42);
+        painter.scale(1, _compact ? 0.72 : 1.0);
+        painter.translate(0, -42); // 对应 transform-origin: 50% 100%，以底边为原点缩放。
+        const bool inverted = i % 2;
+        const qreal baseline = inverted ? 20 : 18;
+        const qreal amplitude = inverted ? -12 : 14;
+        QPainterPath path;
+        path.moveTo(0, baseline);
+        qreal end = 0;
+        for (; end * sx < cacheWidth; end += Period) {
+            // 每半周期一段三次贝塞尔，控制点与参考项目的1/8、3/8等位置一致。
+            path.cubicTo(end + 16, baseline - amplitude, end + 48, baseline - amplitude,
+                         end + 64, baseline);
+            path.cubicTo(end + 80, baseline + amplitude, end + 112, baseline + amplitude,
+                         end + 128, baseline);
+        }
+        path.lineTo(end, 60); // 参考路径闭合到 viewBox 下方，覆盖波形以下的背景。
+        path.lineTo(0, 60);
+        path.closeSubpath();
+        painter.fillPath(path, _colors[i]);
+    }
 }
 
-// =============================================================================
-// 每 tick 更新水平偏移 — 由 _tickTimer 触发
-// =============================================================================
-// offset = -w + w * ((t + delay) / duration % 1)   始终在 [-w, 0]
-// fmod 取小数部分实现自动循环，delay 模拟 CSS animation-delay（负延迟）
 void WaveWidget::recalcOffsets()
 {
-    if (!_desktopEnabled)
-        return;
-    const qint64 t = _elapsed.elapsed(); // 动画已运行毫秒数
-    const int w = width();
-    for (int i = 0; i < 4; ++i)
-        _offsets[i] = qRound(-w + w * std::fmod((t + Delay[i]) / Duration[i], 1.0));
+    if (!_animationEnabled) return;
+    const qreal periodPixels = Period * width() * 1.12 / 240.0;
+    for (int i = 0; i < 4; ++i) {
+        // 偶数层从 -period 移到0，奇数层反向；整周期回绕时波形连续。
+        const qreal phase = std::fmod(_elapsed.elapsed() / Duration[i], 1.0);
+        _offsets[i] = -width() * 0.06 - periodPixels * (i % 2 ? phase : 1.0 - phase);
+    }
     update();
 }
 
-void WaveWidget::paintEvent(QPaintEvent *event)
+void WaveWidget::paintEvent(QPaintEvent *)
 {
-    Q_UNUSED(event)
-
-    if (!_desktopEnabled)
-        return;
-
+    if (!_animationEnabled) return;
+    // 抗锯齿和路径填充已在缓存生成时完成，每帧仅按层次合成四张纹理。
     QPainter painter(this);
     for (int i = 0; i < 4; ++i)
-        painter.drawPixmap(_offsets[i], 0, _pixmaps[i]);
+        painter.drawPixmap(QPointF(_offsets[i], 0), _pixmaps[i]);
 }
 
 void WaveWidget::restartCurrentAnimation()
 {
-    _tickTimer.stop(); // 停止动画
-    if (!_desktopEnabled)
-        return;
-    renderLayer(); // 重新构建 4 层路径 + Pixmap
-    _elapsed.start(); // 重置时钟
-    recalcOffsets(); // 立即算初始偏移，避免首帧空白
-    _tickTimer.start(); // 启动定时器驱动
+    if (!_animationEnabled) return;
+    renderLayer();
+    // 调整尺寸只重建缓存，不能把正在运行的各层相位重置到首帧。
+    if (!_elapsed.isValid()) _elapsed.start();
+    recalcOffsets();
+    _tickTimer.start();
 }
 
 void WaveWidget::setAnimationEnabled(bool enabled)
 {
-    if (_desktopEnabled == enabled)
-        return;
-    _desktopEnabled = enabled;
+    if (_animationEnabled == enabled) return;
+    _animationEnabled = enabled;
     setVisible(enabled);
-    if (enabled)
-        restartCurrentAnimation();
+    if (enabled) restartCurrentAnimation();
     else {
         _tickTimer.stop();
         _resizeTimer.stop();
         _elapsed.invalidate();
-        for (auto &pixmap : _pixmaps)
-            pixmap = QPixmap();
+        for (auto &pixmap : _pixmaps) pixmap = QPixmap();
     }
 }
 

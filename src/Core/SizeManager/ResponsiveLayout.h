@@ -63,6 +63,6 @@ inline ResponsiveLayout::Metrics layoutForViewport(QSize viewport)
                           : width < 1024 ? qMax(500, qRound(viewport.height() * 0.70))
                                          : qRound(viewport.height() * 0.65);
     result.waveHeight = viewport.width() >= 768 ? qRound(qBound(72.0, viewport.height() * 0.15, 152.0))
-                                                : qRound(qBound(40.0, viewport.height() * 0.08, 72.0));
+                                                : qRound(qBound(width < 480 ? 40.0 : 48.0, viewport.height() * 0.08, 72.0));
     return result;
 }

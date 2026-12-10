@@ -4,6 +4,10 @@
 #include <QBoxLayout>
 #include <QDate>
 #include <QImage>
+#include <QDir>
+#include <QPainter>
+#include "Widgets/WaveWidget/WaveWidget.h"
+#include "Core/Theme/ThemeModeController.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -80,6 +84,7 @@ private slots:
     void localFilteringPaginationAndCalendar();
     void paginationAdaptsToContainerAndJumpsToPage();
     void paginationKeepsNumbersAfterChangingPage();
+    void wavesMatchShironeBreakpoints();
 };
 
 void TestHome::postCardReplacesDataAndKeepsCoverByIdentity()
@@ -529,6 +534,40 @@ void TestHome::paginationKeepsNumbersAfterChangingPage()
         QTest::mouseClick(button, Qt::LeftButton);
         QCoreApplication::processEvents();
         QVERIFY2(numbersVisible(), name); // 不借助窗口缩放恢复页码显示。
+    }
+}
+
+void TestHome::wavesMatchShironeBreakpoints()
+{
+    QCOMPARE(layoutForViewport({479, 500}).waveHeight, 40);
+    QCOMPARE(layoutForViewport({480, 500}).waveHeight, 48);
+    QCOMPARE(layoutForViewport({767, 500}).waveHeight, 48);
+    QCOMPARE(layoutForViewport({768, 500}).waveHeight, 75);
+    QCOMPARE(layoutForViewport({1600, 2000}).waveHeight, 152);
+    QDir().mkpath("build/waves");
+    const QList<int> widths = {375, 479, 480, 767, 768, 1023, 1024, 1279, 1280, 1600};
+    for (auto theme : {Theme::Light, Theme::Dark}) {
+        ThemeModeController::controller().setAppTheme(theme);
+        for (int width : widths) {
+            QWidget host;
+            const auto metrics = layoutForViewport({width, 900});
+            host.resize(width, metrics.waveHeight);
+            WaveWidget wave(&host);
+            wave.resize(host.size());
+            wave.setCompact(metrics.compactPostCards);
+            wave.setAnimationEnabled(true);
+            host.show();
+            QTest::qWait(120);
+            QImage image(host.size(), QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            wave.render(&image, QPoint(), QRegion(), QWidget::DrawChildren);
+            // Transparent above the edge, filled near the bottom, including both cache edges.
+            QCOMPARE(image.pixelColor(width / 2, 0).alpha(), 0);
+            QVERIFY(image.pixelColor(0, image.height() - 1).alpha() > 0);
+            QVERIFY(image.pixelColor(width - 1, image.height() - 1).alpha() > 0);
+            QVERIFY(image.save(QString("build/waves/%1-%2.png")
+                .arg(theme == Theme::Light ? "light" : "dark").arg(width)));
+        }
     }
 }
 
