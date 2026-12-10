@@ -7,18 +7,20 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVariantAnimation>
-#include <QWidget>
+#include <QQuickWidget>
 #include <array>
 
 // 两个槽位交替显示，淡出结束后才复用旧槽位预加载下一张。
 class BannerCarouselWidget : public QWidget
 {
     Q_OBJECT
+    friend class TestNetwork;
 
   public:
     explicit BannerCarouselWidget(QWidget *parent = nullptr);
 
     ~BannerCarouselWidget() override;
+    [[nodiscard]] QImage grabFramebuffer() const { return _view->grabFramebuffer(); }
 
   private:
     void beginLoading();
@@ -28,7 +30,7 @@ class BannerCarouselWidget : public QWidget
   protected:
     bool event(QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
-    void paintEvent(QPaintEvent *event) override;
+    void syncScene();
     void hideEvent(QHideEvent *event) override;
     void showEvent(QShowEvent *event) override;
 
@@ -52,6 +54,9 @@ class BannerCarouselWidget : public QWidget
     void updatePlayback();
 
     std::array<ImageRenderCache, 2> _images;
+    QQuickWidget *_view = nullptr;
+    class BannerImageProvider *_provider = nullptr;
+    int _imageRevision = 0;
     bool _hasMore = false;
     bool _nextReady = false;
     bool _waitingForNext = false;

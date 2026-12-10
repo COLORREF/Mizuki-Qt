@@ -4,36 +4,70 @@
 #include "Core/Theme/ThemeModeController.h"
 #include <QEvent>
 #include <QNetworkReply>
-#include <QPainter>
+#include <QQuickImageProvider>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQmlError>
+#include <QDebug>
+
+class BannerImageProvider : public QQuickImageProvider
+{
+public:
+    BannerImageProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+    std::array<QImage, 2> images;
+
+    QImage requestImage(const QString &id, QSize *size, const QSize &) override
+    {
+        const QImage image = images[id.section('/', 0, 0).toInt() == 0 ? 0 : 1];
+        if (size)
+            *size = image.size();
+        return image;
+    }
+};
 
 namespace
 {
-constexpr int IntervalMs = 6000;     // 切换间隔
-constexpr int FadeDurationMs = 1200; // 渐变时长
-constexpr qreal ZoomStart = 1.03;    // 起始放大倍率
-constexpr qreal ZoomEnd = 1.13;      // 结束放大倍率
+    constexpr int IntervalMs = 6000; // 切换间隔
+    constexpr int FadeDurationMs = 1200; // 渐变时长
+    constexpr qreal ZoomStart = 1.03; // 起始放大倍率
+    constexpr qreal ZoomEnd = 1.13; // 结束放大倍率
 } // namespace
 
 BannerCarouselWidget::BannerCarouselWidget(QWidget *parent) : QWidget(parent)
 {
+    _view = new QQuickWidget(this);
+    _view->setAttribute(Qt::WA_TransparentForMouseEvents);
+    _view->lower();
+    connect(_view, &QQuickWidget::statusChanged, this, [this](QQuickWidget::Status status) {
+        if (status == QQuickWidget::Error)
+            for (const auto &error: _view->errors())
+                qWarning().noquote() << "[BannerQuick]" << error.toString();
+    });
+    connect(_view, &QQuickWidget::sceneGraphError, this, [](auto, const QString &message) {
+        qWarning().noquote() << "[BannerQuick] Scene graph initialization failed:" << message;
+    });
+    _provider = new BannerImageProvider;
+    _view->engine()->addImageProvider(QStringLiteral("banner"), _provider);
+    _view->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    _view->setSource(QUrl(QStringLiteral("qrc:/qml/BannerCarousel.qml")));
     _resizeTimer.setSingleShot(true);
     _resizeTimer.setInterval(100);
     connect(&_resizeTimer, &QTimer::timeout, this, &BannerCarouselWidget::rebuildCaches);
     _interval.setSingleShot(true);
     _interval.setInterval(IntervalMs);
     connect(&_interval, &QTimer::timeout, this, &BannerCarouselWidget::advance);
-    _zoom.setDuration(IntervalMs);
+    _zoom.setDuration(IntervalMs + FadeDurationMs);
     _zoom.setStartValue(ZoomStart);
     _zoom.setEndValue(ZoomEnd);
-    connect(&_zoom, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
+    connect(&_zoom, &QVariantAnimation::valueChanged, this, &BannerCarouselWidget::syncScene);
     _fade.setDuration(FadeDurationMs);
     _fade.setStartValue(1.0);
     _fade.setEndValue(0.0);
-    connect(&_fade, &QVariantAnimation::valueChanged, this, QOverload<>::of(&QWidget::update));
+    connect(&_fade, &QVariantAnimation::valueChanged, this, &BannerCarouselWidget::syncScene);
     connect(&_fade, &QVariantAnimation::finished, this, [this] {
         _previous = -1;
         requestNextImage();
-        update();
+        syncScene();
     });
     connect(&AppResources::instance(), &AppResources::imageReady, this, &BannerCarouselWidget::onImageReady);
     connect(&AppResources::instance(), &AppResources::ready, this, &BannerCarouselWidget::updateSources);
@@ -171,42 +205,43 @@ void BannerCarouselWidget::advance()
     _previousScale = _zoom.currentValue().toReal();
     _previous = _current;
     _current = 1 - _current;
+    _zoom.stop();
     _zoom.start();
     _fade.start();
+    syncScene();
     _interval.start();
 }
 
 void BannerCarouselWidget::rebuildCaches()
 {
-    for (auto &image : _images)
-        image.rebuild(size() * (_hasMore ? ZoomEnd : 1.0), devicePixelRatioF());
-    update();
+    for (int i = 0; i < 2; ++i)
+    {
+        _images[i].rebuild(size() * (_hasMore ? ZoomEnd : 1.0), devicePixelRatioF());
+        _provider->images[i] = _images[i].pixmap().toImage();
+    }
+    ++_imageRevision;
+    syncScene();
 }
 
-void BannerCarouselWidget::paintEvent(QPaintEvent *)
+void BannerCarouselWidget::syncScene()
 {
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    for (int index : {_current, _previous})
-    {
-        if (index < 0 || index >= _images.size())
-            continue;
-        const auto &image = _images[index].pixmap();
-        if (image.isNull())
-            continue;
-        painter.setOpacity(index == _previous ? _fade.currentValue().toReal() : 1.0);
-        const qreal scale = !_hasMore            ? 1.0
-                            : index == _previous ? _previousScale
-                                                 : _zoom.currentValue().toReal();
-        const QSizeF drawn = QSizeF(size()) * scale;
-        const QRectF target(QPointF((width() - drawn.width()) / 2, (height() - drawn.height()) / 2), drawn);
-        painter.drawPixmap(target, image, QRectF(image.rect()));
-    }
+    auto *root = _view->rootObject();
+    if (!root)
+        return;
+    root->setProperty("currentSlot", _current);
+    root->setProperty("previousSlot", _previous);
+    root->setProperty("zoom", _hasMore ? _zoom.currentValue().toReal() : 1.0);
+    root->setProperty("previousZoom", _previousScale);
+    root->setProperty("fade", _fade.currentValue().toReal());
+    root->setProperty("ready0", !_provider->images[0].isNull());
+    root->setProperty("ready1", !_provider->images[1].isNull());
+    root->setProperty("revision", _imageRevision);
 }
 
 void BannerCarouselWidget::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
+    _view->setGeometry(rect());
     _resizeTimer.start();
 }
 

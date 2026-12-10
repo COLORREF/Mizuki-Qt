@@ -345,6 +345,13 @@ private slots:
             QVERIFY(subtitle->height() >= qCeil(metrics.subtitleLineHeight));
             QCOMPARE(subtitle->y() - title->geometry().bottom() - 1, qRound(metrics.bannerTextGap));
             QTest::qWait(100);
+            auto *banner = window.findChild<BannerCarouselWidget *>();
+            QVERIFY(banner);
+            const auto background = banner->grabFramebuffer();
+            QVERIFY(background.save(QStringLiteral("banner-frame-%1.png").arg(width)));
+            QVERIFY(!background.isNull());
+            const auto color = background.pixelColor(background.width() / 2, background.height() / 2);
+            QVERIFY2(color.green() < 100, qPrintable(color.name()));
             QVERIFY(window.grab().save(QStringLiteral("banner-%1.png").arg(width)));
         }
     }
@@ -409,6 +416,46 @@ private slots:
         SizeManager::manager()->setViewportSize(QSize(500, 900));
         QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount(mobile3) >= 1, 2000);
         QCOMPARE(m_server.requestCount("/blog/config/banner.json"), 0); // 切组只取已解析的地址表。
+    }
+
+    void bannerRestartsZoomOnEveryTransition()
+    {
+        BannerCarouselWidget banner;
+        banner.resize(320, 120);
+        banner.show();
+        banner.cancelRequest();
+        banner.stopPlayback();
+        banner._urls.clear(); // 使用本地图像，避免网络时序影响动画回归测试。
+        QPixmap image(32, 12);
+        image.fill(Qt::red);
+        banner.setImage(image, true, true);
+        QTest::qWait(100);
+        const auto frame = banner.grabFramebuffer();
+        QVERIFY(!frame.isNull());
+        const auto pixel = frame.pixelColor(frame.width() / 2, frame.height() / 2);
+        QVERIFY2(pixel.red() > 200 && pixel.green() < 30 && pixel.blue() < 30,
+                 qPrintable(pixel.name()));
+        QCOMPARE(banner._zoom.duration(), banner._interval.interval() + banner._fade.duration());
+        const qreal startScale = banner._zoom.startValue().toReal();
+        for (int transition = 0; transition < 4; ++transition) {
+            banner.setImage(image, false, true);
+            // 模拟轮播计时器先于动画结束触发，复现 start() 被忽略的路径。
+            banner._zoom.setCurrentTime(banner._interval.interval());
+            QCOMPARE(banner._zoom.state(), QAbstractAnimation::Running);
+            const qreal previousScale = banner._zoom.currentValue().toReal();
+            const int oldSlot = banner._current;
+            banner.advance();
+            QCOMPARE(banner._previous, oldSlot);
+            QCOMPARE(banner._current, 1 - oldSlot);
+            QCOMPARE(banner._previousScale, previousScale);
+            QCOMPARE(banner._zoom.currentTime(), 0);
+            QCOMPARE(banner._zoom.currentValue().toReal(), startScale);
+            banner._zoom.setCurrentTime(banner._fade.duration());
+            QVERIFY(banner._zoom.currentValue().toReal() > startScale);
+            banner._fade.setCurrentTime(banner._fade.duration());
+            QCOMPARE(banner._previous, -1);
+            QCOMPARE(banner._zoom.state(), QAbstractAnimation::Running);
+        }
     }
 
     void bannerIgnoresOldGroupAndCancelsWhenDestroyed()

@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file>qml/BannerCarousel.qml</file>
         <file>Profiles/Palette/ColorProfile.json</file>
         <file>Profiles/Palette/ShironeSchemes.json</file>
         <file>icons/MaterialSymbols/article-outline-rounded.svg</file>
