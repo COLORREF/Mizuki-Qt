@@ -54,11 +54,11 @@ qt_add_resources(NETWORK_TEST_SOURCES "${PROJECT_SOURCE_DIR}/resource/rcc.qrc")
 
 add_executable(tst_home ${TEST_SOURCES})
 target_include_directories(tst_home PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(tst_home PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test)
+target_link_libraries(tst_home PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Svg Qt6::Test)
 
 add_executable(tst_network ${NETWORK_TEST_SOURCES})
 target_include_directories(tst_network PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(tst_network PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test)
+target_link_libraries(tst_network PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Svg Qt6::Test)
 
 add_test(NAME tst_home COMMAND tst_home -platform offscreen)
 add_test(NAME tst_network COMMAND tst_network -platform offscreen)
@@ -76,6 +76,6 @@ if(MIZUKI_BUILD_CAPTURE_TOOL)
 
     add_executable(capture_home ${PROJECT_SOURCE_DIR}/tests/capture_home.cpp ${APP_SOURCES})
     target_include_directories(capture_home PRIVATE ${PROJECT_SOURCE_DIR}/src)
-    target_link_libraries(capture_home PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Svg)
+    target_link_libraries(capture_home PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Svg)
 endif()
 

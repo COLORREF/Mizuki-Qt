@@ -17,8 +17,10 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS                                    # 查找 Qt6 依赖
         Core                                                            # 核心库 (信号槽、事件循环)
         Gui                                                             # 图形界面基础
+        GuiPrivate
         Widgets                                                         # 桌面控件 (按钮、文本框等)
         Network
+        Concurrent
         Svg
 )
 
@@ -48,8 +50,10 @@ endif()
 target_link_libraries(Mizuki-Qt PRIVATE                                # 链接 Qt6 库
         Qt6::Core
         Qt6::Gui
+        Qt6::GuiPrivate
         Qt6::Widgets
         Qt6::Network
+        Qt6::Concurrent
         Qt6::Svg
 )
 

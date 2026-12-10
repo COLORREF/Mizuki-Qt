@@ -4,12 +4,26 @@
 #include <QDebug>
 #include <QFontDatabase>
 #include <QFontInfo>
+#include <QFuture>
+#include <QFutureWatcher>
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QtConcurrent/QtConcurrentRun>
+#include <private/qguiapplication_p.h>
+#include <qpa/qplatformintegration.h>
+#include <optional>
 
 namespace
 {
+    struct DecodedImage
+    {
+        QImage image;
+        // 不支持 ThreadedPixmaps 时，工作线程连空 QPixmap 也不构造
+        std::optional<QPixmap> pixmap;
+    };
+
     using ResourcePath::Server::ConfigId;
 
     void parseHomeSection(ConfigId id, const QJsonDocument &json, Home::HomeData *data)
@@ -254,7 +268,7 @@ void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &
         }
         const int fontId = QFontDatabase::addApplicationFontFromData(bytes);
         qDebug() << "[Fonts] registered" << path << "bytes=" << bytes.size() << "id=" << fontId
-                 << "families=" << QFontDatabase::applicationFontFamilies(fontId);
+                << "families=" << QFontDatabase::applicationFontFamilies(fontId);
         if (fontId < 0)
         {
             fail(QStringLiteral("无法注册字体：%1").arg(path));
@@ -268,9 +282,30 @@ void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &
         const auto [requester, url] = _imageRequests.take(request);
         if (!requester || !error.isEmpty())
             return;
-        QPixmap image;
-        if (image.loadFromData(bytes))
-            emit imageReady(requester, url, image);
+        const auto *integration = QGuiApplicationPrivate::platformIntegration();
+        const bool threadedPixmaps = integration && integration->hasCapability(QPlatformIntegration::ThreadedPixmaps);
+        auto *watcher = new QFutureWatcher<DecodedImage>(this);
+        connect(watcher, &QFutureWatcher<DecodedImage>::finished, this, [this, watcher, requester, url] {
+            watcher->deleteLater();
+            if (!requester)
+                return;
+            if (auto [image, pixmap] = watcher->result(); pixmap)
+                emit imageReady(requester, url, *pixmap);
+            else if (!image.isNull())
+                emit imageReady(requester, url, QPixmap::fromImage(std::move(image)));
+        });
+        // 平台能力在 GUI 线程查询；工作线程独占转换，完成后仅分发结果
+        const QFuture<DecodedImage> future = QtConcurrent::run([bytes, threadedPixmaps] {
+            DecodedImage result;
+            result.image = QImage::fromData(bytes);
+            if (threadedPixmaps && !result.image.isNull())
+            {
+                result.pixmap = QPixmap::fromImage(std::move(result.image));
+                result.image = {};
+            }
+            return result;
+        });
+        watcher->setFuture(future);
     }
 }
 
@@ -296,8 +331,8 @@ void AppResources::finishInitialization()
     QApplication::setFont(font);
     const QFontInfo actual(QApplication::font());
     qDebug() << "[Fonts] application font" << font.families() << "pixelSize=" << font.pixelSize()
-             << "weight=" << font.weight() << "resolvedFamily=" << actual.family()
-             << "resolvedStyle=" << actual.styleName() << "exactMatch=" << actual.exactMatch();
+            << "weight=" << font.weight() << "resolvedFamily=" << actual.family()
+            << "resolvedStyle=" << actual.styleName() << "exactMatch=" << actual.exactMatch();
     _loading = false;
     _ready = true;
     emit ready();

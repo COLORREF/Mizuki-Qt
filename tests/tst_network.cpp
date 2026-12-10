@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QImage>
+#include <QFutureWatcher>
+#include <QThread>
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
@@ -516,6 +518,53 @@ private slots:
         QTest::qWait(50);
         QCOMPARE(images.count(), 1);
 
+    }
+
+    void imageDecodeCompletionRespectsContextAndGuiThread()
+    {
+        auto &resources = AppResources::instance();
+        const auto base = QUrl(m_base).resolved(QUrl("../"));
+        QSignalSpy images(&resources, &AppResources::imageReady);
+        QObject context;
+        bool deliveredOnGuiThread = false;
+        connect(&resources, &AppResources::imageReady, &context,
+            [&](QObject *, const QUrl &, const QPixmap &) {
+                deliveredOnGuiThread = QThread::currentThread() == qApp->thread();
+            }, Qt::DirectConnection);
+        resources.requestImage(base.resolved(QUrl("ok")), &context);
+        QTRY_COMPARE_WITH_TIMEOUT(images.count(), 1, 2000);
+        QVERIFY(deliveredOnGuiThread);
+        QCOMPARE(images.first().at(2).value<QPixmap>().toImage().pixelColor(0, 0), QColor(Qt::red));
+        QTRY_VERIFY(resources.findChildren<QFutureWatcherBase *>().isEmpty());
+
+        // 下载完成后销毁请求者：此时解码已提交，完成通知尚未分发。
+        auto *temporary = new QObject;
+        auto *request = resources.requestImage(base.resolved(QUrl("ok")), temporary);
+        bool downloaded = false;
+        connect(&ResourceManager::manager(), &ResourceManager::resourceFinished, &context,
+            [&](QNetworkReply *finished, const QByteArray &, const QString &) {
+                if (finished == request) {
+                    delete temporary;
+                    temporary = nullptr;
+                    downloaded = true;
+                }
+            });
+        QTRY_VERIFY_WITH_TIMEOUT(downloaded, 2000);
+        QTRY_VERIFY(resources.findChildren<QFutureWatcherBase *>().isEmpty());
+        QCOMPARE(images.count(), 1);
+
+        m_server.setJsonRoute("/invalid-image", "not an image");
+        bool invalidDownloaded = false;
+        auto *invalidRequest = resources.requestImage(base.resolved(QUrl("invalid-image")), &context);
+        connect(&ResourceManager::manager(), &ResourceManager::resourceFinished, &context,
+            [&](QNetworkReply *finished, const QByteArray &, const QString &) {
+                if (finished == invalidRequest) invalidDownloaded = true;
+            });
+        const int previous = m_server.requestCount("/invalid-image");
+        QTRY_VERIFY(m_server.requestCount("/invalid-image") > previous);
+        QTRY_VERIFY(invalidDownloaded);
+        QTRY_VERIFY(resources.findChildren<QFutureWatcherBase *>().isEmpty());
+        QCOMPARE(images.count(), 1);
     }
 
 private:
