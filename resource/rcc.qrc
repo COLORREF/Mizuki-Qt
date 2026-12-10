@@ -27,5 +27,8 @@
         <file>icons/MaterialSymbols/close-rounded.svg</file>
         <file>icons/MaterialSymbols/arrow-outward-rounded.svg</file>
         <file>icons/MaterialSymbols/home.svg</file>
+        <file>waves/shirone.svg</file>
+        <file>waves/shirone-compact.svg</file>
+        <file>waves/shirone-css.svg</file>
     </qresource>
 </RCC>

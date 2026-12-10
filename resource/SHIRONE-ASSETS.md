@@ -1,5 +1,9 @@
 # Shirone 资源映射
 
+- `waves/shirone-css.svg`、`waves/shirone.svg`、`waves/shirone-compact.svg`：从参考
+  `src/components/molecules/BannerWaves.astro` 提取的波浪路径和动画参数；CSS 提取候选
+  与 Qt SMIL 适配的差异见 `docs/banner-waves.md`。
+
 来源：LyraVoid/Shirone `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。
 
 - `Images/Homepage/1.webp`：`src/assets/images/banner/desktop/1.webp`，桌面 Banner。

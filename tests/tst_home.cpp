@@ -5,7 +5,10 @@
 #include <QDate>
 #include <QImage>
 #include <QDir>
+#include <QFileInfo>
 #include <QPainter>
+#include <QSvgRenderer>
+#include "Core/ResourcePath.h"
 #include "Widgets/WaveWidget/WaveWidget.h"
 #include "Core/Theme/ThemeModeController.h"
 #include <QJsonArray>
@@ -85,6 +88,7 @@ private slots:
     void paginationAdaptsToContainerAndJumpsToPage();
     void paginationKeepsNumbersAfterChangingPage();
     void wavesMatchShironeBreakpoints();
+    void svgWaveAnimationCompatibility();
 };
 
 void TestHome::postCardReplacesDataAndKeepsCoverByIdentity()
@@ -567,6 +571,41 @@ void TestHome::wavesMatchShironeBreakpoints()
             QVERIFY(image.pixelColor(width - 1, image.height() - 1).alpha() > 0);
             QVERIFY(image.save(QString("build/waves/%1-%2.png")
                 .arg(theme == Theme::Light ? "light" : "dark").arg(width)));
+        }
+    }
+}
+
+void TestHome::svgWaveAnimationCompatibility()
+{
+    for (const auto path : {ResourcePath::Local::BannerWaveCss,
+                            ResourcePath::Local::BannerWave, ResourcePath::Local::BannerWaveCompact}) {
+        QSvgRenderer renderer(QString::fromUtf8(path));
+        QVERIFY(renderer.isValid());
+        QSignalSpy repaint(&renderer, &QSvgRenderer::repaintNeeded);
+        auto frame = [&renderer] {
+            QImage result(960, 168, QImage::Format_ARGB32_Premultiplied);
+            result.fill(Qt::transparent);
+            QPainter painter(&result);
+            renderer.render(&painter, QRectF(0, 0, 960, 168));
+            return result;
+        };
+        const auto before = frame();
+        QTest::qWait(700);
+        const auto after = frame();
+        const bool moved = regionDiffers(before, after, before.rect());
+        qInfo() << "SVG compatibility:" << path << "animated=" << renderer.animated()
+                << "repaints=" << repaint.count() << "pixelsChanged=" << moved;
+        QVERIFY(before.save(QString("build/waves/svg-%1-before.png").arg(QFileInfo(path).baseName())));
+        QVERIFY(after.save(QString("build/waves/svg-%1-after.png").arg(QFileInfo(path).baseName())));
+        if (QString::fromUtf8(path) != QString::fromUtf8(ResourcePath::Local::BannerWaveCss)) {
+            QVERIFY(renderer.animated());
+            QVERIFY(repaint.count() > 0);
+            QVERIFY(moved);
+            renderer.setAnimationEnabled(false);
+            // Qt stops automatic repaint requests; explicit render() still evaluates elapsed time.
+            repaint.clear();
+            QTest::qWait(150);
+            QCOMPARE(repaint.count(), 0);
         }
     }
 }

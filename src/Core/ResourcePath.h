@@ -41,6 +41,11 @@ namespace ResourcePath
     // ─────────────────────────────────────────────
     namespace Local
     {
+        // 内置动态 SVG 波浪（原始 CSS 提取版用于兼容性测试）。
+        inline constexpr auto BannerWave = ":/waves/shirone.svg";
+        inline constexpr auto BannerWaveCompact = ":/waves/shirone-compact.svg";
+        inline constexpr auto BannerWaveCss = ":/waves/shirone-css.svg";
+
         // 调色板 JSON 配置
         inline constexpr auto ColorProfile = ":/Profiles/Palette/ColorProfile.json";
         inline constexpr auto ShironeSchemes = ":/Profiles/Palette/ShironeSchemes.json";

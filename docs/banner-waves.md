@@ -1,5 +1,27 @@
 # 首页波浪参数对照
 
+## 当前 SVG 兼容性实验
+
+此前的贝塞尔/Pixmap版本已提交为 `b0115df`；当前工作区改为直接通过
+QSvgRenderer 加载 qrc 内的动态 SVG，不再由 C++ 计算相位或缓存四层纹理。
+资源文件位于 `resource/waves/`：`shirone.svg` 用于桌面断点，
+`shirone-compact.svg` 用于窄屏，`shirone-css.svg` 仅作兼容性对照。
+
+Qt 6.12.1 桌面测试中，CSS 提取候选虽然报告 animated=true 并持续请求重绘，
+700ms前后像素却不变化。换成 SMIL animateTransform 后，桌面和多线程 WASM
+均能显示动态波浪；WASM 浏览器日志确认 valid=true、animated=true，未捕获警告
+或错误，并通过连续截图确认波形变化。
+
+颜色或紧凑模式变化会重新加载 SVG，动画从起点开始；普通窗口缩放只改变绘制
+边界，不重新加载。禁用动画会停止自动重绘计时器，但 Qt 的显式 render() 仍按
+流逝时间计算帧，不能将其当作精确的暂停/续播接口。其他浏览器兼容性仍待验证。
+
+本机统一使用 `run/server/www/`、8000端口。`run/build-wasm.ps1` 默认只编译多线程，
+CMake POST_BUILD 覆盖该目录中的 JS/WASM/qtloader；Django 仅供本机静态预览。
+本轮 SVG 实验尚未推送到 GitHub Pages。
+
+## 上一版贝塞尔实现的对照记录
+
 参考：`reference/Shirone/src/components/molecules/BannerWaves.astro`，参考提交
 `97d62800d44c45b2e6fe534f55ba7fe5537de80b`。间距、时长来自 `styles/variables.styl`。
 
