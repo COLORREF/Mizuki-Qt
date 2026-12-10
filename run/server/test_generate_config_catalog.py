@@ -25,7 +25,7 @@ class CatalogTests(unittest.TestCase):
         server = Path(__file__).resolve().parent
         header = server.parents[1] / "src/Core/Defs.h"
         source = header.read_text(encoding="utf-8")
-        self.assertEqual(replace_enum(source, generate(server / "www")), source)
+        self.assertEqual(replace_enum(source, generate(server / "www/config")), source)
 
     def test_replaces_only_enum_body_and_ignores_comments_and_literals(self):
         prefix = '''// enum class ConfigId { fake };

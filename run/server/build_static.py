@@ -68,6 +68,8 @@ def generate(source: Path, output: Path, now=None):
     now = now.astimezone(tz) if now else datetime.now(tz)
     home_text["today"] = now.date().isoformat()
     output.mkdir(parents=True, exist_ok=True)
+    config_output = output / "config"
+    config_output.mkdir(parents=True, exist_ok=True)
     profile, announcement, music = load("profile"), load("announcement"), load("music")
     profile["avatar_url"] = public_image(profile.get("avatar_url"), output)
     for track in music.get("tracks", []):
@@ -140,7 +142,7 @@ def generate(source: Path, output: Path, now=None):
         "calendar": [{"date": day, "count": count} for day, count in sorted(calendar.items())],
     }
     for name, data in files.items():
-        (output / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        (config_output / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return files
 
 

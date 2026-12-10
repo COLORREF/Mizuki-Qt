@@ -44,7 +44,7 @@ class ExportTests(unittest.TestCase):
         locked = next(p for p in files["posts"] if p["id"] == "locked")
         self.assertIsNone(locked["word_count"])
         self.assertIsNone(locked["cover_url"])
-        public = "".join(p.read_text(encoding="utf-8") for p in self.output.glob("*.json"))
+        public = "".join(p.read_text(encoding="utf-8") for p in (self.output / "config").glob("*.json"))
         for secret in ("TOPSECRET", "PRIVATE BODY", "PRIVATE DRAFT", "password"):
             self.assertNotIn(secret, public)
         self.assertFalse(list(self.output.rglob("*.md")))
@@ -92,9 +92,10 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(files["calendar"], [])
         self.assertEqual(files["stats"]["running_days"], 0)
         self.assertIsNone(files["stats"]["started_on"])
-        self.assertEqual(len(list(self.output.glob("*.json"))), 10)
+        self.assertEqual(len(list((self.output / "config").glob("*.json"))), 10)
+        self.assertFalse(list(self.output.glob("*.json")))
         for name, expected in files.items():
-            actual = json.loads((self.output / f"{name}.json").read_text(encoding="utf-8"))
+            actual = json.loads((self.output / "config" / f"{name}.json").read_text(encoding="utf-8"))
             self.assertEqual(actual, expected)
             self.assertNotIn("schema_version", actual)
 

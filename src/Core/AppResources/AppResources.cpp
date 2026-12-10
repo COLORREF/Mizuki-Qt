@@ -172,7 +172,8 @@ void AppResources::applyConfig(ConfigId id, const QJsonDocument &json)
         return;
     }
     const auto object = json.object();
-    const auto base = _baseUrl.resolved(QUrl(ResourcePath::Server::configPath(ConfigId::banner)));
+    // Media paths are relative to the site entry, not the config/ directory.
+    const auto base = _baseUrl;
     auto urls = [&object, &base](const char *viewport, const char *theme) {
         QList<QUrl> result;
         for (const auto &value: object[viewport].toObject()[theme].toArray())
@@ -275,7 +276,7 @@ void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &
 
 void AppResources::loadFonts()
 {
-    const auto base = _baseUrl.resolved(QUrl(ResourcePath::Server::configPath(ConfigId::fonts)));
+    const auto base = _baseUrl;
     for (const auto &value: _fonts)
     {
         const auto path = value.toString();

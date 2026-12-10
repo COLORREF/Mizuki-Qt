@@ -159,15 +159,15 @@ private slots:
     void configPathsMatchPublishedFiles()
     {
         using ResourcePath::Server::ConfigId;
-        QCOMPARE(ResourcePath::Server::configPath(ConfigId::home_text), QStringLiteral("home_text.json"));
-        QCOMPARE(ResourcePath::Server::configPath(ConfigId::profile), QStringLiteral("profile.json"));
+        QCOMPARE(ResourcePath::Server::configPath(ConfigId::home_text), QStringLiteral("config/home_text.json"));
+        QCOMPARE(ResourcePath::Server::configPath(ConfigId::profile), QStringLiteral("config/profile.json"));
         const auto meta = QMetaEnum::fromType<ConfigId>();
         QStringList paths;
         for (int i = 0; i < meta.keyCount(); ++i)
-            paths.append(ResourcePath::Server::configPath(static_cast<ConfigId>(meta.value(i))));
+            paths.append(QFileInfo(ResourcePath::Server::configPath(static_cast<ConfigId>(meta.value(i)))).fileName());
         paths.sort();
         const QDir root(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + "/../run/server/www");
-        QCOMPARE(paths, root.entryList({"*.json"}, QDir::Files, QDir::Name));
+        QCOMPARE(paths, QDir(root.filePath("config")).entryList({"*.json"}, QDir::Files, QDir::Name));
     }
 
     void initTestCase()
@@ -175,12 +175,12 @@ private slots:
         QVERIFY(m_server.listen(QHostAddress::LocalHost, 0));
         m_base = QStringLiteral("http://127.0.0.1:%1/blog/").arg(m_server.serverPort());
         const QDir root(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + "/../run/server/www");
-        for (const auto &file : root.entryList({"*.json"}, QDir::Files)) {
-            QFile input(root.filePath(file));
+        for (const auto &file : QDir(root.filePath("config")).entryList({"*.json"}, QDir::Files)) {
+            QFile input(root.filePath("config/" + file));
             QVERIFY(input.open(QIODevice::ReadOnly));
             const auto bytes = input.readAll();
-            m_server.setJsonRoute(("/blog/" + file).toUtf8(), bytes);
-            m_server.setJsonRoute(("/broken/" + file).toUtf8(), bytes);
+            m_server.setJsonRoute(("/blog/config/" + file).toUtf8(), bytes);
+            m_server.setJsonRoute(("/broken/config/" + file).toUtf8(), bytes);
         }
         QFile fontsFile(root.filePath(ResourcePath::Server::configPath(ResourcePath::Server::ConfigId::fonts)));
         QVERIFY(fontsFile.open(QIODevice::ReadOnly));
@@ -200,7 +200,7 @@ private slots:
                     m_server.setImageRoute(("/blog/" + path.toString()).toUtf8());
         const QStringList files = {"profile.json", "music.json", "posts.json"};
         for (const auto &file : files) {
-            QFile input(root.filePath(file));
+            QFile input(root.filePath("config/" + file));
             QVERIFY(input.open(QIODevice::ReadOnly));
             const auto json = QJsonDocument::fromJson(input.readAll());
             QList<QJsonObject> objects;
@@ -221,7 +221,7 @@ private slots:
         auto &resources = AppResources::instance();
         QSignalSpy ready(&resources, &AppResources::ready);
         QSignalSpy failed(&resources, &AppResources::failed);
-        m_server.setJsonRoute("/broken/home_text.json", "not JSON");
+        m_server.setJsonRoute("/broken/config/home_text.json", "not JSON");
         resources.initialize(QUrl(m_base).resolved(QUrl("../broken/")));
         QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 2000);
         QVERIFY(failed.first().first().toString().contains("home_text.json"));
@@ -233,7 +233,7 @@ private slots:
     {
         m_server.requests.clear();
         m_server.resetCounts();
-        m_server.holdRoute("/blog/home_text.json");
+        m_server.holdRoute("/blog/config/home_text.json");
         m_server.holdRoute(m_fontPaths.first());
         auto &loader = AppResources::instance();
         QSignalSpy ready(&loader, &AppResources::ready);
@@ -258,7 +258,7 @@ private slots:
         QCOMPARE(actual, expected);
         QCOMPARE(ready.count(), 0);
         for (const auto &path : m_fontPaths) QCOMPARE(m_server.requestCount(path), 0);
-        m_server.releaseRoute("/blog/home_text.json");
+        m_server.releaseRoute("/blog/config/home_text.json");
         // 第一份字体挂起时其余字体仍能发出，且 UI 必须继续等待。
         for (const auto &path : m_fontPaths)
             QTRY_COMPARE_WITH_TIMEOUT(m_server.requestCount(path), 1, 3000);
@@ -406,7 +406,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(center().blue() > 160, 2000);
         SizeManager::manager()->setViewportSize(QSize(500, 900));
         QTRY_VERIFY_WITH_TIMEOUT(m_server.requestCount(mobile3) >= 1, 2000);
-        QCOMPARE(m_server.requestCount("/blog/banner.json"), 0); // 切组只取已解析的地址表。
+        QCOMPARE(m_server.requestCount("/blog/config/banner.json"), 0); // 切组只取已解析的地址表。
     }
 
     void bannerIgnoresOldGroupAndCancelsWhenDestroyed()

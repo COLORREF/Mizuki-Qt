@@ -32,7 +32,7 @@ namespace ResourcePath
         inline QString configPath(ConfigId id)
         {
             const auto meta = QMetaEnum::fromType<ConfigId>();
-            return QString::fromLatin1(meta.valueToKey(static_cast<int>(id))) + QStringLiteral(".json");
+            return QStringLiteral("config/") + QString::fromLatin1(meta.valueToKey(static_cast<int>(id))) + QStringLiteral(".json");
         }
     }
 

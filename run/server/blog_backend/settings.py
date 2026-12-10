@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+MIZUKI_WWW_ROOT = Path(os.environ.get('MIZUKI_WWW_ROOT', BASE_DIR / 'www')).resolve()
 
 SECRET_KEY = "django-insecure-blog-wasm-dev-key-2024"
 
@@ -19,6 +20,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "blog_backend.middleware.WasmIsolationMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

@@ -53,7 +53,7 @@ def replace_enum(source: str, members: str) -> str:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=BASE / "www")
+    parser.add_argument("--input", type=Path, default=BASE / "www/config")
     parser.add_argument("--output", type=Path,
                         default=BASE.parents[1] / "src/Core/Defs.h")
     args = parser.parse_args()

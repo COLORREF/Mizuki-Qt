@@ -29,7 +29,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 
 ## 发布文件
 
-| 文件（位于 www/） | 顶层结构 | 用途 |
+| 文件（位于 www/config/） | 顶层结构 | 用途 |
 | --- | --- | --- |
 | profile.json | `{name,bio,avatar_url}` | 资料与头像 |
 | music.json | `{enabled,default_track_id,default_volume,default_mode,tracks:[...]}` | 音乐展示；每首曲目包含 id、title、artist、duration_seconds、cover_url |
@@ -61,7 +61,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 
 ## Qt 代码入口
 
-- `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，脚本根据发布目录 JSON 文件名更新其成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一追加 .json 后缀。
+- `src/Core/Defs.h`：包含注册到 Qt 元对象的 ConfigId 枚举，脚本根据发布目录 config/ 下 JSON 文件名更新其成员（Q_NAMESPACE / Q_ENUM_NS）。枚举成员直接使用 home_text、profile 等文件名；不保存额外配置表。ResourcePath.h 的 configPath() 通过 QMetaEnum::valueToKey 取得名称，统一生成 config/<名称>.json 路径。
 - `src/Core/Home/HomeTypes.h`：只定义首页数据类型，不包含 JSON 解析函数。
 - `src/index/ContentWidget`：构造时接收完整配置并创建控件，保存文章索引和分类/分页展示状态，不请求或处理图片。
 - `src/Widgets/Pagination`：对齐参考分页样式，容器宽度达到640px时显示页码窗口和省略号，否则显示上一页、当前页/总页数跳转和下一页；单页或空列表隐藏。控件只发出 pageRequested，由 ContentWidget 每页展示8篇、切分类回到第一页，BasicFramework 在切页后将滚动位置移到文章区域。分页尺寸与页容量统一位于 UiMetrics::Pagination，字体随现有视口参数变化。
@@ -80,7 +80,7 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 4. AppResources 的 onResourceFinished 槽按请求句柄解析各配置，全部配置完成后一次发起所有字体文件请求；字体也全部完成后注册完毕、应用字体并发出 ready。响应可以乱序，任何必需资源失败会取消本批剩余初始化请求。若早已就绪，窗口直接读取现成数据，不重新下载。
 5. BasicFramework 按原顺序创建轮播控件、标题、ContentWidget 和波浪控件；轮播控件在构造时检测到资源已就绪，自行取得图片地址并开始预取。后续每张图片及主题/断点切组都不经过 BasicFramework。
 
-所有请求都是异步的，不使用 QEventLoop::exec 等同步等待，也不需要 Asyncify。配置路径通过 src/Core/ResourcePath.h 中引入的枚举统一访问，使用 configPath(ConfigId::banner) 等调用从枚举名称生成路径，并统一追加 .json 后缀。媒体路径来自 JSON，按配置所在目录解析。banner.json 启动时读取一次，切换主题/断点只更换已解析的地址表；图片仍以6秒周期预取和取消，保留双槽位、1.2秒淡出与放大动画。
+所有请求都是异步的，不使用 QEventLoop::exec 等同步等待，也不需要 Asyncify。配置路径通过 src/Core/ResourcePath.h 中引入的枚举统一访问，使用 configPath(ConfigId::banner) 等调用从枚举名称生成路径，并统一生成 config/<名称>.json 路径。媒体路径来自 JSON，按站点入口目录解析（不是 config/ 目录）。banner.json 启动时读取一次，切换主题/断点只更换已解析的地址表；图片仍以6秒周期预取和取消，保留双槽位、1.2秒淡出与放大动画。
 
 开发时新增、删除或重命名配置文件后，在仓库根目录运行 `python run/server/generate_config_catalog.py`，再更新对应解析分支并编译。脚本按 C++ 枚举声明定位 Defs.h 中唯一的 enum class ConfigId，忽略注释和字符串中的伪声明，匹配花括号后只替换成员列表；保留其他枚举、声明和 Qt 注册。找不到、定义不完整或存在多个同名定义时不写入文件。不推导业务字段，也不生成路径或类型映射表。普通内容更新仍只需运行 build_static.py 并部署，不必生成头文件或重新编译。JSON 字段名（如 title、avatar_url）保留为文件格式中的字符串。
 
@@ -88,12 +88,28 @@ Windows 的站点时区数据库由 `tzdata` 提供。生成失败会直接报�
 
 ## 预览与部署
 
+公开资源目录结构：
+
+```text
+www/
+├── index.html
+├── config/      # 全部 12 份运行时 JSON（10 份导出配置 + banner、fonts）
+├── Images/
+└── font/
+```
+
+`build_static.py --output <站点目录>` 自动写入 `<站点目录>/config/`；
+`generate_config_catalog.py` 默认只扫描 `www/config/*.json`。
+JSON 中的 `Images/...`、`font/...` 仍相对站点入口目录，兼容项目子目录部署。
+
 ```powershell
 python -m http.server 8000 --directory www
 # 或 python manage.py runserver 0.0.0.0:8000
 ```
 
-部署时只上传 `www/`（包含 Qt WASM 的 HTML、JS、WASM、JSON、图片和字体），不要上传 `content/` 原稿目录。运行脚本后内容更新无需重新编译程序。
+上面的命令可预览共享资源；多线程 WASM 需要跨源隔离响应头。完整 WASM 构建使用仓库根目录的 `run/build-wasm.ps1`，分别输出 `build/wasm-singlethread/site/` 和 `build/wasm-multithread/site/`。用 `run/serve-wasm.ps1 -Kit singlethread` 或 `-Kit multithread` 启动 Django 预览。安装与测试步骤见 [WASM 说明](wasm.md)。
+
+部署时只上传对应 `site/`（包含 Qt WASM 的 HTML、JS、WASM、JSON、图片和字体），不要上传 `content/` 原稿目录。运行导出脚本后内容更新无需重新编译程序。
 
 WASM 以入口页面所在目录为资源基址，支持 GitHub Pages 的 `/仓库名/` 子目录。桌面开发默认访问 `http://localhost:8000/`。音乐目前仍只展示信息和本地 UI 状态；文章正文渲染、音频播放和目标页面导航待后续开发。
 
@@ -104,4 +120,4 @@ python -m unittest test_build_static
 python manage.py test blog_backend
 ```
 
-Qt 测试覆盖本地分类/分页/日历、静态 JSON 子目录访问、配置失败后的重试、配置和字体并行加载、控件自行请求图片、图片结果归属与旧结果过滤、请求者销毁时取消下载，以及原有控件行为。WASM 实际部署仍需单独验证。
+Qt 测试覆盖本地分类/分页/日历、静态 JSON 子目录访问、配置失败后的重试、配置和字体并行加载、控件自行请求图片、图片结果归属与旧结果过滤、请求者销毁时取消下载，以及原有控件行为。两种 WASM 套件已通过本机 Django + Edge 启动和交互检查，范围与限制见 [WASM 实测记录](wasm.md)。

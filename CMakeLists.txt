@@ -10,7 +10,10 @@ set(CMAKE_CXX_STANDARD 17)                                              # 使用
 set(CMAKE_CXX_STANDARD_REQUIRED ON)                                     # 编译器不支持则报错
 
 # ── Qt 依赖（所有平台通用） ───────────────────────────
-set(CMAKE_PREFIX_PATH "D:/ProgramFiles/Qt/6.12.1/msvc2022_64")
+# Respect the selected Qt toolchain/prefix (in particular the two WASM kits).
+if(NOT CMAKE_TOOLCHAIN_FILE AND NOT CMAKE_PREFIX_PATH AND NOT Qt6_DIR)
+    list(APPEND CMAKE_PREFIX_PATH "D:/ProgramFiles/Qt/6.12.1/msvc2022_64")
+endif()
 find_package(Qt6 REQUIRED COMPONENTS                                    # 查找 Qt6 依赖
         Core                                                            # 核心库 (信号槽、事件循环)
         Gui                                                             # 图形界面基础
@@ -67,16 +70,20 @@ if(MIZUKI_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-# 构建后复制产物到 run/server/www（仅 WASM）
+# Each build has its own publish directory, so kits never overwrite each other.
 if(EMSCRIPTEN)
+    set(MIZUKI_WASM_DEPLOY_DIR "${CMAKE_BINARY_DIR}/site" CACHE PATH "WASM publish directory")
     add_custom_command(TARGET Mizuki-Qt POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E make_directory
-            "${PROJECT_SOURCE_DIR}/run/server/www"
+            "${MIZUKI_WASM_DEPLOY_DIR}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_BINARY_DIR}/Mizuki-Qt.js"
             "${CMAKE_BINARY_DIR}/Mizuki-Qt.wasm"
             "${CMAKE_BINARY_DIR}/qtloader.js"
-            "${PROJECT_SOURCE_DIR}/run/server/www/"
-            COMMENT "Copying WASM artifacts to server directory"
+            "${MIZUKI_WASM_DEPLOY_DIR}/"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${PROJECT_SOURCE_DIR}/run/server/www/index.html"
+            "${MIZUKI_WASM_DEPLOY_DIR}/index.html"
+            COMMENT "Publishing WASM artifacts to ${MIZUKI_WASM_DEPLOY_DIR}"
     )
 endif()

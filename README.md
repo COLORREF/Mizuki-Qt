@@ -52,10 +52,10 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 - 标签、分类、系列、归档等目标页面与导航跳转
 - 搜索、评论、友链等扩展功能
 - GitHub Pages 等静态托管部署验证
-- 更完整的构建脚本和发布流程
-- WebAssembly 版本的实测验证（当前未验证）
+- 生产托管平台的发布流程
+- 更多浏览器与移动端的 WebAssembly 兼容性验证
 
-所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并追加 `.json` 后缀；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播控件自行获取地址表、预取和切组，后续请求不经过窗口。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面、文章封面和轮播图片均由对应控件调用 `AppResources::requestImage` 请求；`AppResources` 统一解码后发出 `imageReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。文章索引一次读取，按8篇在本地分页，使用页码控件切页；容器宽度不足640px时使用可输入页码的紧凑模式；切分类和日历切月不发送网络请求。
+所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播控件自行获取地址表、预取和切组，后续请求不经过窗口。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面、文章封面和轮播图片均由对应控件调用 `AppResources::requestImage` 请求；`AppResources` 统一解码后发出 `imageReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。文章索引一次读取，按8篇在本地分页，使用页码控件切页；容器宽度不足640px时使用可输入页码的紧凑模式；切分类和日历切月不发送网络请求。
 
 音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。系列、标签、归档目标页面尚未实现。资料、音乐、公告、分类、系列、标签位于左栏，站点统计与日历位于右栏，保留原有主题与响应式布局。
 
@@ -92,9 +92,9 @@ cd run/server
 .\.venv\Scripts\python build_static.py
 ```
 
-导出文件位于 `run/server/www/`，与 `banner.json`、`fonts.json` 和图片、字体一起发布。WASM 构建产物也放在该目录。只发布 `www/`，不要发布原稿目录。修改内容或图片后重新运行脚本并部署即可，无需重编译 Qt；定时发布内容需在发布时间重新生成并部署。
+导出 JSON 位于 `run/server/www/config/`，手工维护的 `banner.json`、`fonts.json` 也在该目录；图片和字体仍位于 `www/Images/`、`www/font/`。WASM 构建脚本为每个套件生成独立的 `build/wasm-<kit>/site/` 完整站点。只发布完整站点目录，不要发布原稿目录。修改内容或图片后重新运行脚本并部署即可，无需重编译 Qt；定时发布内容需在发布时间重新生成并部署。
 
-WASM 从入口页面目录读取相对路径，兼容 GitHub Pages 项目子目录；桌面开发默认访问 `http://localhost:8000/`。Django 不再提供首页业务 API，也可以用 `python -m http.server 8000 --directory www` 预览静态文件。
+WASM 从入口页面目录读取相对路径，兼容 GitHub Pages 项目子目录；桌面开发默认访问 `http://localhost:8000/`。Django 不再提供首页业务 API；多线程 WASM 需要带跨源隔离响应头的托管服务。
 
 ## 本地开发
 
@@ -146,13 +146,16 @@ cmake -S . -B cmake-build-release -U "Qt6*_DIR" -U "WINDEPLOYQT_EXECUTABLE"
 cmake --build cmake-build-release -j 4
 ```
 
-构建 Qt 项目：
-```text
-WebAssembly：暂时只支持 single-threaded 编译，推荐在Qt Creator 中选择 WASM 构建套件进行编译，其他IDE配置极其繁琐，不做推荐
-Windows：跟随个人喜好，在不同 IDE 中选择使用 MSVC（推荐）或 MinGW 编译
+构建并托管 WebAssembly（Emscripten 5.0.5 已安装于 `D:/ProgramFiles/emsdk`）：
+
+```powershell
+.\run\build-wasm.ps1 -Kit all
+# 在两个终端分别运行
+.\run\serve-wasm.ps1 -Kit singlethread  # http://127.0.0.1:8001/
+.\run\serve-wasm.ps1 -Kit multithread   # http://127.0.0.1:8002/
 ```
 
-WebAssembly 构建产物会在构建后自动复制到 `run/server/www`，再由 Django 服务提供访问。当前仓库不会提交 Python 运行时、CMake 构建目录、本地数据库和 WebAssembly 生成产物。
+两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Django 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。Windows 可使用 MSVC 或 MinGW 构建。当前仓库不会提交 Python 运行时、CMake 构建目录、本地数据库和 WebAssembly 生成产物。
 
 ### 测试
 
