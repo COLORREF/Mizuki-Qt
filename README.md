@@ -139,21 +139,31 @@ cd run/server
 python manage.py runserver 0.0.0.0:8000
 ```
 
-Qt 升级后应重新配置 CMake，避免缓存继续引用旧套件。本次已将桌面构建缓存和本地 IDE 运行路径更新至 6.12.1。在 MSVC 开发者 PowerShell 中可执行：
+构建规则与本机依赖分别存放：
+
+- `CMakePresets.json`：提交到仓库的隐藏基础配置，不含安装绝对路径。
+- `CMakeUserPresets.json`：本机三个可选配置与 `local-dependencies` 路径，不提交到仓库。
+- 首次使用复制 `CMakeUserPresets.json.example` 为 `CMakeUserPresets.json`，填写 Qt 三个套件、Emscripten、Node、Ninja 和 MSVC 开发环境脚本路径。
+
+Qt 或 SDK 升级时修改本机文件，再重新加载 presets。CLion 在 CMake 配置菜单中选择工具链，运行菜单中的入口则在整个项目范围内显示，并各自绑定对应 profile。WASM 入口构建后打开 `http://127.0.0.1:8000/`，需先运行静态服务。
+
+在 MSVC 开发者 PowerShell 中可执行：
 
 ```powershell
-cmake -S . -B cmake-build-release -U "Qt6*_DIR" -U "WINDEPLOYQT_EXECUTABLE"
-cmake --build cmake-build-release -j 4
+cmake --preset desktop-msvc
+cmake --build build/desktop-msvc -j 4
 ```
 
 构建并托管 WebAssembly（Emscripten 5.0.5 已安装于 `D:/ProgramFiles/emsdk`）：
 
 ```powershell
-.\run\build-wasm.ps1
+# 在 CLion 中选择 wasm-singlethread 或 wasm-multithread profile，重新加载 CMake 并构建。
+# 修改文章等内容后，单独更新静态内容：
+.\run\server\.venv\Scripts\python.exe run/server/build_static.py --output run/server/www
 .\run\serve-wasm.ps1  # http://127.0.0.1:8000/，桌面端和 WASM 共用
 ```
 
-两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Django 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。Windows 可使用 MSVC 或 MinGW 构建。当前仓库不会提交 Python 运行时、CMake 构建目录、本地数据库和 WebAssembly 生成产物。
+两种套件已通过本机 Edge 启动、资源加载、分类筛选和分页测试。安装、参数、输出目录、Django 响应头及实测限制见 [WASM 构建与测试](docs/wasm.md)。桌面使用 MSVC，WASM 提供单线程和多线程两种构建。当前仓库不会提交 Python 运行时、CMake 构建目录、本地数据库和 WebAssembly 生成产物。
 
 ### 测试
 
@@ -165,30 +175,25 @@ cd run/server
 .\.venv\Scripts\python manage.py test blog_backend
 ```
 
-Qt 端静态配置解析、本地筛选/分页/日历、控件与布局测试：
+Qt 测试已拆为 `tests/` 独立 CMake 项目，不加入主项目的目标列表：
 
 ```powershell
-cmake -S . -B cmake-build-release -DMIZUKI_BUILD_TESTS=ON
-cmake --build cmake-build-release --config Release --target tst_home tst_network
-$env:PATH = "D:/ProgramFiles/Qt/6.12.1/msvc2022_64/bin;" + $env:PATH
-$env:QT_QPA_PLATFORM = "offscreen"
-.\cmake-build-release\tests\tst_home.exe
+.\run\test.ps1
 ```
 
-真实网络用例（启动顺序、字体应用、子目录路径、失败重试及图片回调生命周期；自带 HTTP 服务，无需启动 Django）：
+脚本配置并构建到 `build/tests`，运行控件、网络与实际主程序资源加载测试。网络测试自带 HTTP 服务，无需 Django。
+也可以在单独的 CLion 窗口打开 `tests/CMakeLists.txt`。
+
+可选截图工具（需要启动静态服务）：
 
 ```powershell
-.\cmake-build-release\tests\tst_network.exe
+.\run\test.ps1 -CaptureTool
+.\build\tests\capture_home.exe build/screenshots
 ```
 
-断点/主题截图工具（可选，输出到 `cmake-build-release/screenshots`，需要静态服务已启动）：
-
-```powershell
-cmake -S . -B cmake-build-release -DMIZUKI_BUILD_TESTS=ON -DMIZUKI_BUILD_CAPTURE_TOOL=ON
-cmake --build cmake-build-release --config Release --target capture_home
-$env:QT_QPA_PLATFORM = "offscreen"
-.\cmake-build-release\tests\capture_home.exe cmake-build-release\screenshots                 # 数据态（整页）
-```
+主项目提供三个 CMake preset：`desktop-msvc`、`wasm-singlethread`、`wasm-multithread`。
+本机 CLion 运行列表保留 `MSVC Desktop` 和两个 `WASM` 入口，机器相关运行环境保存在不提交的 `.idea/runConfigurations`。WASM 入口绑定相应 profile，构建并发布到 `run/server/www` 后打开本机静态服务。
+本机已关闭 CLion 的自动运行配置生成，避免为 Qt 导入目标再次生成大量配置。
 
 导出脚本可通过 `--source`、`--output` 指定原稿与发布目录。
 

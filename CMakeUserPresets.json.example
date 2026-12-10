@@ -1,0 +1,39 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "local-dependencies",
+      "hidden": true,
+      "environment": {
+        "QT_DESKTOP_ROOT": "<path-to-qt-desktop-root>",
+        "QT_WASM_SINGLETHREAD_ROOT": "<path-to-qt-wasm-singlethread-root>",
+        "QT_WASM_MULTITHREAD_ROOT": "<path-to-qt-wasm-multithread-root>",
+        "EMSDK": "<path-to-emsdk>",
+        "EMSDK_NODE": "<path-to-emsdk-node>",
+        "NINJA_EXE": "<path-to-ninja-exe>",
+        "MSVC_DEVCMD": "<path-to-msvc-devcmd>"
+      }
+    },
+    {
+      "name": "desktop-msvc",
+      "inherits": [
+        "desktop-base",
+        "local-dependencies"
+      ]
+    },
+    {
+      "name": "wasm-singlethread",
+      "inherits": [
+        "wasm-singlethread-base",
+        "local-dependencies"
+      ]
+    },
+    {
+      "name": "wasm-multithread",
+      "inherits": [
+        "wasm-multithread-base",
+        "local-dependencies"
+      ]
+    }
+  ]
+}

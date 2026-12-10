@@ -1,0 +1,56 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_MAKE_PROGRAM": "$env{NINJA_EXE}",
+        "QT_QML_NO_QML_PREVIEW": "ON"
+      }
+    },
+    {
+      "name": "desktop-base",
+      "hidden": true,
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/desktop-msvc",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "$env{QT_DESKTOP_ROOT}"
+      }
+    },
+    {
+      "name": "wasm-base",
+      "hidden": true,
+      "inherits": "base",
+      "environment": {
+        "EM_CONFIG": "$env{EMSDK}/.emscripten",
+        "PATH": "$env{EMSDK}/upstream/emscripten;$penv{PATH}"
+      },
+      "cacheVariables": {
+        "QT_HOST_PATH": "$env{QT_DESKTOP_ROOT}"
+      }
+    },
+    {
+      "name": "wasm-singlethread-base",
+      "hidden": true,
+      "inherits": "wasm-base",
+      "binaryDir": "${sourceDir}/build/wasm-singlethread",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "$env{QT_WASM_SINGLETHREAD_ROOT}",
+        "CMAKE_TOOLCHAIN_FILE": "$env{QT_WASM_SINGLETHREAD_ROOT}/lib/cmake/Qt6/qt.toolchain.cmake"
+      }
+    },
+    {
+      "name": "wasm-multithread-base",
+      "hidden": true,
+      "inherits": "wasm-base",
+      "binaryDir": "${sourceDir}/build/wasm-multithread",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "$env{QT_WASM_MULTITHREAD_ROOT}",
+        "CMAKE_TOOLCHAIN_FILE": "$env{QT_WASM_MULTITHREAD_ROOT}/lib/cmake/Qt6/qt.toolchain.cmake"
+      }
+    }
+  ]
+}

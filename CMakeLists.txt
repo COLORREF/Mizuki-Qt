@@ -10,19 +10,16 @@ set(CMAKE_CXX_STANDARD 17)                                              # 使用
 set(CMAKE_CXX_STANDARD_REQUIRED ON)                                     # 编译器不支持则报错
 
 # ── Qt 依赖（所有平台通用） ───────────────────────────
-# Respect the selected Qt toolchain/prefix (in particular the two WASM kits).
-if(NOT CMAKE_TOOLCHAIN_FILE AND NOT CMAKE_PREFIX_PATH AND NOT Qt6_DIR)
-    list(APPEND CMAKE_PREFIX_PATH "D:/ProgramFiles/Qt/6.12.1/msvc2022_64")
-endif()
+# 依赖位置由 presets / 工具链提供，不在项目内猜测安装目录。
 set(QT_QML_NO_QML_PREVIEW ON)
 find_package(Qt6 REQUIRED COMPONENTS                                    # 查找 Qt6 依赖
         Core                                                            # 核心库 (信号槽、事件循环)
         Gui                                                             # 图形界面基础
-        GuiPrivate
+        GuiPrivate                                                      # QPA ThreadedPixmaps 能力查询
         Widgets                                                         # 桌面控件 (按钮、文本框等)
         Network
-        Concurrent
         QuickWidgets
+        Concurrent
         Svg
 )
 
@@ -73,6 +70,7 @@ function(mizuki_add_application)
                 COMMENT "Publishing WASM artifacts to ${MIZUKI_WASM_DEPLOY_DIR}"
         )
         add_custom_command(TARGET Mizuki-Qt POST_BUILD ${MIZUKI_WASM_COPY_COMMANDS} VERBATIM)
+        add_custom_target(deploy_wasm ALL ${MIZUKI_WASM_COPY_COMMANDS} DEPENDS Mizuki-Qt VERBATIM)
     endif()
 endfunction()
 
@@ -80,11 +78,3 @@ add_subdirectory(resource/qml)
 
 # 保持在顶层最终化，让 WASM loader 等生成文件仍位于构建根目录。
 qt_finalize_executable(Mizuki-Qt)
-
-# ── 测试目标（可选，默认关闭；不参与 Release 包依赖） ─
-option(MIZUKI_BUILD_TESTS "构建 Qt Test 测试目标" OFF)
-if(MIZUKI_BUILD_TESTS)
-    find_package(Qt6 REQUIRED COMPONENTS Test)
-    enable_testing()
-    add_subdirectory(tests)
-endif()

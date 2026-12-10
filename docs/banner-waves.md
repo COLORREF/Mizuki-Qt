@@ -16,7 +16,7 @@ Qt 6.12.1 桌面测试中，CSS 提取候选虽然报告 animated=true 并持续
 边界，不重新加载。禁用动画会停止自动重绘计时器，但 Qt 的显式 render() 仍按
 流逝时间计算帧，不能将其当作精确的暂停/续播接口。其他浏览器兼容性仍待验证。
 
-本机统一使用 `run/server/www/`、8000端口。`run/build-wasm.ps1` 默认只编译多线程，
+本机统一使用 `run/server/www/`、8000端口。在 CLion 中选择相应 WASM profile 并构建，
 CMake POST_BUILD 覆盖该目录中的 JS/WASM/qtloader；Django 仅供本机静态预览。
 本轮 SVG 实验尚未推送到 GitHub Pages。
 

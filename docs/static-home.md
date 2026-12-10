@@ -107,8 +107,8 @@ python -m http.server 8000 --directory www
 # 或 python manage.py runserver 0.0.0.0:8000
 ```
 
-本机统一使用 `run/server/www/` 和8000端口。仓库根目录执行 `run/build-wasm.ps1`
-默认编译多线程 WASM，CMake 自动将 JS、WASM、qtloader 复制到 `www/`，覆盖上次产物。
+本机统一使用 `run/server/www/` 和8000端口。在 CLion 中选择 WASM profile 并构建，
+CMake 自动将 JS、WASM、qtloader 复制到 `www/`，覆盖上次产物。
 执行 `run/serve-wasm.ps1` 启动 Django 静态预览，桌面端也从该服务读取资源。
 完整步骤见 [WASM 说明](wasm.md)。发布时上传 `www/`，不上传 Django 或原稿目录。
 
