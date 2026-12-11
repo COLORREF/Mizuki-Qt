@@ -22,7 +22,7 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 ## 技术栈
 
 - C++20
-- Qt 6：Core、Gui、Widgets、Network、Svg
+- Qt 6：Core、Gui、Widgets、Network、QuickWidgets、Concurrent、Svg
 - CMake 3.16+
 - Qt for WebAssembly
 - Python + Django
@@ -35,7 +35,7 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 - 文章区类别栏 UI，含首页、归档、分类数量徽标及横向滚动
 - 分类、系列、标签、站点统计与日历侧栏卡片 UI 原型，包含徽标、标签换行及本地切月效果
 - 音乐播放器与公告 UI 原型，音乐支持本地按钮/滑块状态展示
-- 首页 Banner 图片轮播、缩放与淡入淡出
+- 首页 Banner 异步供图、QML 双图层轮播、四种 Ken Burns 运镜、交叉淡入淡出及主题遮罩
 - 打字机文字组件
 - 波浪形视觉组件
 - 系统深浅色监听与应用主题切换基础
@@ -55,7 +55,7 @@ Mizuki 已归档，后续尺寸参数、视觉效果及交互以其后继项目 
 - 生产托管平台的发布流程
 - 更多浏览器与移动端的 WebAssembly 兼容性验证
 
-所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播控件自行获取地址表、预取和切组，后续请求不经过窗口。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面、文章封面和轮播图片均由对应控件调用 `AppResources::requestImage` 请求；`AppResources` 统一解码后发出 `imageReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。文章索引一次读取，按8篇在本地分页，使用页码控件切页；容器宽度不足640px时使用可输入页码的紧凑模式；切分类和日历切月不发送网络请求。
+所有配置通过 `ResourcePath.h` 引入生成的 Qt `ConfigId` 枚举，统一通过元对象取得枚举名称并拼成 `config/<名称>.json`；开发时运行 `python run/server/generate_config_catalog.py` 更新清单。`BasicFramework` 构造时启动独立单例 `AppResources`；全部配置并行加载并解析、字体下载注册就绪后统一创建轮播等首页子控件。`main` 只创建和显示窗口。轮播容器转发当前图片地址表，QML 管理双图层、预取和切换；控件内的 Quick 适配调用 AppResources::requestImage(url, requester, false)，接收 imageReady(QImage) 后直接交给 Quick 创建纹理，不生成预缩放显示缓存。图片统一通过 requestImage 请求，请求完成时始终发送 imageReady（下载或解码失败时为空图）；needPixmap 默认为 true，随后按需转换并发送 pixmapReady（失败时同样为空图），现有 QWidget 控件保持默认调用。图片不自动重试；轮播收到空图后统一清空背景并停止动画及后续请求，不区分失败阶段。首页各部分分别读取 `profile.json`、`music.json`、`announcement.json`、`categories.json`、`series.json`、`tags.json`、`stats.json`、`home_text.json`、`posts.json`、`calendar.json`。文件直接提供对象或数组，不使用 API 信封与 revision。头像、音乐封面和文章封面由对应控件调用 `AppResources::requestImage` 请求；`AppResources` 统一解码后发出 `pixmapReady` 信号，控件按请求者和地址接收图片，父布局不参与图片处理。文章索引一次读取，按8篇在本地分页，使用页码控件切页；容器宽度不足640px时使用可输入页码的紧凑模式；切分类和日历切月不发送网络请求。
 
 音乐目前只展示曲目信息和本地按钮/滑块状态，不含音频播放。系列、标签、归档目标页面尚未实现。资料、音乐、公告、分类、系列、标签位于左栏，站点统计与日历位于右栏，保留原有主题与响应式布局。
 

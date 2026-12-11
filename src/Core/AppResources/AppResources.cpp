@@ -4,7 +4,6 @@
 #include <QDebug>
 #include <QFontDatabase>
 #include <QFontInfo>
-#include <QFuture>
 #include <QFutureWatcher>
 #include <QImage>
 #include <QJsonDocument>
@@ -13,17 +12,9 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include <private/qguiapplication_p.h>
 #include <qpa/qplatformintegration.h>
-#include <optional>
 
 namespace
 {
-    struct DecodedImage
-    {
-        QImage image;
-        // 不支持 ThreadedPixmaps 时，工作线程连空 QPixmap 也不构造
-        std::optional<QPixmap> pixmap;
-    };
-
     using ResourcePath::Server::ConfigId;
 
     void parseHomeSection(ConfigId id, const QJsonDocument &json, Home::HomeData *data)
@@ -203,11 +194,11 @@ void AppResources::applyConfig(ConfigId id, const QJsonDocument &json)
     };
 }
 
-QNetworkReply *AppResources::requestImage(const QUrl &url, QObject *requester, int timeoutMs)
+QNetworkReply *AppResources::requestImage(const QUrl &url, QObject *requester, bool needPixmap, int timeoutMs)
 {
     const auto resolvedUrl = resourceUrl(url);
     auto *request = ResourceManager::manager().loadResource(resolvedUrl, this, timeoutMs);
-    _imageRequests.insert(request, {requester, resolvedUrl});
+    _imageRequests.insert(request, {requester, resolvedUrl, needPixmap});
     connect(requester, &QObject::destroyed, request, [this, request] {
         // 先移除请求者记录再取消，避免向析构中的控件发送图片。
         _imageRequests.remove(request);
@@ -279,34 +270,54 @@ void AppResources::onResourceFinished(QNetworkReply *request, const QByteArray &
     }
     else if (_imageRequests.contains(request))
     {
-        const auto [requester, url] = _imageRequests.take(request);
-        if (!requester || !error.isEmpty())
+        const auto [requester, url, needPixmap] = _imageRequests.take(request);
+        if (!requester)
             return;
-        const auto *integration = QGuiApplicationPrivate::platformIntegration();
-        const bool threadedPixmaps = integration && integration->hasCapability(QPlatformIntegration::ThreadedPixmaps);
-        auto *watcher = new QFutureWatcher<DecodedImage>(this);
-        connect(watcher, &QFutureWatcher<DecodedImage>::finished, this, [this, watcher, requester, url] {
+        if (!error.isEmpty())
+        {
+            deliverImage({}, requester, url, needPixmap);
+            return;
+        }
+        auto *watcher = new QFutureWatcher<QImage>(this);
+        connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, requester, url, needPixmap] {
             watcher->deleteLater();
-            if (!requester)
-                return;
-            if (auto [image, pixmap] = watcher->result(); pixmap)
-                emit imageReady(requester, url, *pixmap);
-            else if (!image.isNull())
-                emit imageReady(requester, url, QPixmap::fromImage(std::move(image)));
+            deliverImage(watcher->result(), requester, url, needPixmap);
         });
-        // 平台能力在 GUI 线程查询；工作线程独占转换，完成后仅分发结果
-        const QFuture<DecodedImage> future = QtConcurrent::run([bytes, threadedPixmaps] {
-            DecodedImage result;
-            result.image = QImage::fromData(bytes);
-            if (threadedPixmaps && !result.image.isNull())
-            {
-                result.pixmap = QPixmap::fromImage(std::move(result.image));
-                result.image = {};
-            }
-            return result;
-        });
-        watcher->setFuture(future);
+        watcher->setFuture(QtConcurrent::run([bytes] { return QImage::fromData(bytes); }));
     }
+}
+
+void AppResources::deliverImage(const QImage &image, QPointer<QObject> requester, const QUrl &url, bool needPixmap)
+{
+    if (!requester)
+        return;
+    emit imageReady(requester, url, image);
+    // 接收 imageReady 的槽可能销毁请求者，此时不再安排转换。
+    if (needPixmap && requester)
+        convertPixmap(image, requester, url);
+}
+
+void AppResources::convertPixmap(const QImage &image, QPointer<QObject> requester, const QUrl &url)
+{
+    if (image.isNull())
+    {
+        emit pixmapReady(requester, url, {});
+        return;
+    }
+    const auto *integration = QGuiApplicationPrivate::platformIntegration();
+    if (!integration || !integration->hasCapability(QPlatformIntegration::ThreadedPixmaps))
+    {
+        // 不支持工作线程 QPixmap 的平台必须在 GUI 线程转换。
+        emit pixmapReady(requester, url, QPixmap::fromImage(image));
+        return;
+    }
+    auto *watcher = new QFutureWatcher<QPixmap>(this);
+    connect(watcher, &QFutureWatcher<QPixmap>::finished, this, [this, watcher, requester, url] {
+        watcher->deleteLater();
+        if (requester)
+            emit pixmapReady(requester, url, watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run([image] { return QPixmap::fromImage(image); }));
 }
 
 void AppResources::loadFonts()

@@ -175,7 +175,7 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent)
     connect(&Palette::instance(), &Palette::appColorChange, this, recolor);
     recolor();
     auto &resources = AppResources::instance();
-    connect(&resources, &AppResources::imageReady, this, &MusicPlayerCard::onImageReady);
+    connect(&resources, &AppResources::pixmapReady, this, &MusicPlayerCard::onPixmapReady);
     const auto &music = resources.home().music;
     const Home::MusicTrack *selected = nullptr;
     if (music.enabled)
@@ -198,10 +198,13 @@ MusicPlayerCard::MusicPlayerCard(QWidget *parent)
         hide();
 }
 
-void MusicPlayerCard::onImageReady(QObject *requester, const QUrl &url, const QPixmap &image)
+void MusicPlayerCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
 {
     if (requester == this && url == _coverUrl)
+    {
+        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
         setCover(image);
+    }
 }
 
 void MusicPlayerCard::setTrack(const MusicTrack &track)

@@ -101,7 +101,7 @@ PostCard::PostCard(const PostCardData &data, QWidget *parent) : MizukiCard(paren
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     setMinimumWidth(0);
     setMouseTracking(true);
-    connect(&AppResources::instance(), &AppResources::imageReady, this, &PostCard::onImageReady);
+    connect(&AppResources::instance(), &AppResources::pixmapReady, this, &PostCard::onPixmapReady);
     requestCover();
     updateLayout();
 }
@@ -240,10 +240,13 @@ void PostCard::requestCover()
         AppResources::instance().requestImage(_coverUrl, this);
 }
 
-void PostCard::onImageReady(QObject *requester, const QUrl &url, const QPixmap &image)
+void PostCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
 {
     if (requester == this && url == _coverUrl)
+    {
+        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
         setCover(image);
+    }
 }
 
 void PostCard::setCover(const QPixmap &cover)

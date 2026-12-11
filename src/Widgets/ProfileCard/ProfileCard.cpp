@@ -67,7 +67,7 @@ ProfileCard::ProfileCard(QWidget *parent)
     connect(&Palette::instance(), &Palette::appColorChange, this, &ProfileCard::updateColors);
     updateColors();
     auto &resources = AppResources::instance();
-    connect(&resources, &AppResources::imageReady, this, &ProfileCard::onImageReady);
+    connect(&resources, &AppResources::pixmapReady, this, &ProfileCard::onPixmapReady);
     const auto &profile = resources.home().profile;
     setProfile(profile.name, profile.bio);
     if (!profile.avatarUrl.isEmpty())
@@ -77,10 +77,13 @@ ProfileCard::ProfileCard(QWidget *parent)
     }
 }
 
-void ProfileCard::onImageReady(QObject *requester, const QUrl &url, const QPixmap &image)
+void ProfileCard::onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image)
 {
     if (requester == this && url == _avatarUrl)
+    {
+        // TODO: 空图时在图片区域中央显示重新加载图标，仅左键单击后重新请求，不自动重试。
         setAvatar(image);
+    }
 }
 
 void ProfileCard::setProfile(const QString &name, const QString &bio)

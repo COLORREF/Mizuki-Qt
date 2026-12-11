@@ -4,6 +4,7 @@
 #include "Core/Home/HomeTypes.h"
 #include "Core/ResourcePath.h"
 #include <QHash>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkReply>
@@ -33,14 +34,18 @@ public:
 
     [[nodiscard]] QUrl resourceUrl(const QUrl &url) const { return _baseUrl.resolved(url); }
 
-    QNetworkReply *requestImage(const QUrl &url, QObject *requester, int timeoutMs = 10000);
+    // 始终发送 imageReady；下载/解码失败时发送空图，不区分错误原因。
+    // needPixmap=true 时再发送 pixmapReady（失败时同样为空）。
+    QNetworkReply *requestImage(const QUrl &url, QObject *requester, bool needPixmap = true, int timeoutMs = 10000);
 
 signals:
     void ready();
 
     void failed(const QString &message);
 
-    void imageReady(QObject *requester, const QUrl &url, const QPixmap &image);
+    void pixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
+
+    void imageReady(QObject *requester, const QUrl &url, const QImage &image);
 
 private:
     AppResources();
@@ -57,10 +62,15 @@ private slots:
     void onResourceFinished(QNetworkReply *request, const QByteArray &bytes, const QString &error);
 
 private:
+    void deliverImage(const QImage &image, QPointer<QObject> requester, const QUrl &url, bool needPixmap);
+
+    void convertPixmap(const QImage &image, QPointer<QObject> requester, const QUrl &url);
+
     struct ImageRequest
     {
         QPointer<QObject> requester;
         QUrl url;
+        bool needPixmap;
     };
 
     QHash<QNetworkReply *, ResourcePath::Server::ConfigId> _configRequests;

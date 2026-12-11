@@ -53,7 +53,7 @@ class MusicPlayerCard : public SidebarCard
     QLabel *_cover;
 
   private slots:
-    void onImageReady(QObject *requester, const QUrl &url, const QPixmap &image);
+    void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 
 #endif // MIZUKI_QT_MUSICPLAYERCARD_H

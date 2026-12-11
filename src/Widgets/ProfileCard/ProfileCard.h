@@ -42,7 +42,7 @@ class ProfileCard : public QWidget
 
   private slots:
     void updateColors();
-    void onImageReady(QObject *requester, const QUrl &url, const QPixmap &image);
+    void onPixmapReady(QObject *requester, const QUrl &url, const QPixmap &image);
 };
 
 #endif // MIZUKI_QT_PROFILECARD_H
