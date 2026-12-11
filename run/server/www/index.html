@@ -97,6 +97,8 @@
       .loader-shell {
         position: relative;
         z-index: 1;
+        max-height: calc(100vh - 2rem);
+        overflow: auto;
         width: min(32rem, calc(100vw - 2rem));
         padding: 2rem;
         text-align: center;
@@ -200,6 +202,23 @@
 
       #qtstatus.is-error::-webkit-scrollbar {
         display: none;
+      }
+
+      .wasm-diagnostics {
+        margin-top: 1rem;
+        color: var(--muted);
+        font-size: 0.8rem;
+        text-align: left;
+      }
+
+      .wasm-diagnostics summary { cursor: pointer; }
+
+      .wasm-diagnostics pre {
+        max-height: 13rem;
+        overflow: auto;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        user-select: text;
       }
 
       .status-actions {
@@ -347,6 +366,10 @@
         <div class="status-actions" id="statusActions">
           <button class="copy-error-button" id="copyErrorButton" type="button">复制错误信息</button>
         </div>
+        <details class="wasm-diagnostics" id="wasmDiagnostics">
+          <summary>浏览器诊断信息</summary>
+          <pre id="wasmDiagnosticsText"></pre>
+        </details>
         <noscript>JavaScript is disabled. Please enable JavaScript to use this application.</noscript>
       </section>
     </figure>
@@ -354,6 +377,38 @@
     <!-- OpenCV.js 已弃用，保留以备恢复 -->
     <!-- <script src="js/opencv.js" type="text/javascript"></script> -->
     <script type="text/javascript">
+        // Capability checks only; no browser-name allowlist or diagnostic upload.
+        function collectWasmDiagnostics()
+        {
+            const check = action => {
+                try { return String(action()); }
+                catch (error) { return `检测失败：${error.name}: ${error.message}`; }
+            };
+            return [
+                `User-Agent: ${navigator.userAgent}`,
+                `安全上下文: ${window.isSecureContext}`,
+                `顶层页面: ${window === window.top}`,
+                `crossOriginIsolated: ${window.crossOriginIsolated}`,
+                `SharedArrayBuffer: ${typeof SharedArrayBuffer}`,
+                `Atomics: ${typeof Atomics}`,
+                `WebAssembly: ${typeof WebAssembly}`,
+                `共享 WASM 内存: ${check(() => {
+                    const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+                    return typeof SharedArrayBuffer === 'function'
+                        && memory.buffer instanceof SharedArrayBuffer;
+                })}`,
+                `Service Worker API: ${'serviceWorker' in navigator}`,
+                `Service Worker 已接管: ${check(() => !!navigator.serviceWorker?.controller)}`,
+                `Service Worker 状态: ${check(() => navigator.serviceWorker?.controller?.state || '无控制器')}`,
+                `隔离刷新标记: ${check(() => sessionStorage.getItem('mizuki-isolation-reload') || '无')}`,
+                '',
+                '共享内存检查不代表完整的线程启动测试。',
+                '若 crossOriginIsolated=false，需结合 Service Worker 接管状态判断隔离是否生效；不能仅据此认定浏览器不支持多线程。',
+                '可用独立 Chrome 对照测试；失败后可关闭当前标签页，清除本站点数据再试。',
+                '诊断信息仅在本页显示，复制错误信息时会一并复制。'
+            ].join('\n');
+        }
+
         async function init()
         {
             const spinner = document.querySelector('#qtspinner');
@@ -361,6 +416,8 @@
             const status = document.querySelector('#qtstatus');
             const statusActions = document.querySelector('#statusActions');
             const copyErrorButton = document.querySelector('#copyErrorButton');
+            const diagnostics = document.querySelector('#wasmDiagnostics');
+            const diagnosticsText = document.querySelector('#wasmDiagnosticsText');
             let lastErrorMessage = '';
 
             const showUi = (ui) => {
@@ -374,7 +431,10 @@
                 status.textContent = message;
                 status.classList.toggle('is-error', isError);
                 statusActions.classList.toggle('is-visible', isError);
-                lastErrorMessage = isError ? message : '';
+                const report = collectWasmDiagnostics();
+                diagnosticsText.textContent = report;
+                diagnostics.open = isError;
+                lastErrorMessage = isError ? `${message}\n\n浏览器诊断信息\n${report}` : '';
                 copyErrorButton.textContent = '复制错误信息';
                 copyErrorButton.disabled = !isError;
             }
@@ -419,6 +479,14 @@
                 if (!['singlethread', 'multithread'].includes(build.variant)
                     || build.stem !== `Mizuki-Qt-${build.variant}`)
                     throw new Error('无效的 WASM 构建信息');
+                if (build.variant === 'multithread') {
+                    if (!window.isSecureContext)
+                        throw new Error('多线程 WASM 需要安全上下文。手机通过局域网 IP 访问 HTTP 不满足条件，请使用手机信任的 HTTPS 地址；http://localhost 例外仅适用于浏览器所在设备。');
+                    if (!window.crossOriginIsolated)
+                        throw new Error('跨源隔离未生效。请确认网页响应包含 COOP: same-origin 和 COEP: require-corp，并检查浏览器兼容性。');
+                    if (typeof SharedArrayBuffer !== 'function')
+                        throw new Error('当前浏览器未开放 SharedArrayBuffer，无法运行多线程 WASM。');
+                }
                 await new Promise((resolve, reject) => {
                     const script = document.createElement('script');
                     script.src = `${build.stem}.js?v=${build.js_sha256}`;
