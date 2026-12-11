@@ -25,6 +25,9 @@ class BasicFramework : public ScrollArea
   public:
     explicit BasicFramework(QWidget *parent);
 
+  protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
   private:
     QWidget *_scrollContent;
     QVBoxLayout *_vboxLayout;
@@ -37,6 +40,7 @@ class BasicFramework : public ScrollArea
 
   private:
     void applyLayout(const ResponsiveLayout::Metrics &metrics);
+    void updateBannerPlayback();
 
   private slots:
     void initMainUI();

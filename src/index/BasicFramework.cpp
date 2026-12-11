@@ -61,6 +61,7 @@ BasicFramework::BasicFramework(QWidget *parent)
 {
     setWidget(_scrollContent);
     setWidgetResizable(true);
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, &BasicFramework::updateBannerPlayback);
 
     connect(SizeManager::manager(), &SizeManager::layoutMetricsChanged, this, &BasicFramework::applyLayout);
     _vboxLayout->setSpacing(0);
@@ -177,4 +178,43 @@ void BasicFramework::initMainUI()
     applyLayout(SizeManager::manager()->metrics());
     logBannerFont("title", _bannerTitle, _bannerTitle->text());
     logBannerFont("subtitle", _typewriterLabel, data.homeText.subtitles.value(0));
+
+    // 滚动移动内容容器，布局/窗口缩放改变视口或 Banner 的几何；均按需更新，无轮询。
+    for (QWidget *widget : {viewport(), _scrollContent, static_cast<QWidget *>(_bannerCarousel)})
+        widget->installEventFilter(this);
+    updateBannerPlayback();
+}
+
+bool BasicFramework::eventFilter(QObject *watched, QEvent *event)
+{
+    const bool handled = ScrollArea::eventFilter(watched, event);
+    if (watched == viewport() || watched == _scrollContent || watched == _bannerCarousel)
+    {
+        switch (event->type())
+        {
+            case QEvent::Move:
+            case QEvent::Resize:
+            case QEvent::Show:
+            case QEvent::Hide:
+                updateBannerPlayback();
+                break;
+            default:
+                break;
+        }
+    }
+    return handled;
+}
+
+void BasicFramework::updateBannerPlayback()
+{
+    if (!_wave)
+        return; // 配置和字体加载完成前，首页组件尚未创建。
+    const QRect bannerRect(_bannerCarousel->mapTo(viewport(), QPoint()), _bannerCarousel->size());
+    const auto state = QGuiApplication::applicationState();
+    const bool enabled = isVisible() && _bannerCarousel->isVisible()
+                         && viewport()->rect().intersects(bannerRect)
+                         && state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended;
+    _bannerCarousel->setPlaybackEnabled(enabled);
+    _typewriterLabel->setPlaybackEnabled(enabled);
+    _wave->setPlaybackEnabled(enabled);
 }

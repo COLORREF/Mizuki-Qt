@@ -12,6 +12,8 @@ class BannerCarouselWidget : public QWidget
 public:
     explicit BannerCarouselWidget(QWidget *parent = nullptr);
 
+    void setPlaybackEnabled(bool enabled);
+
     [[nodiscard]] QImage grabFramebuffer() const { return _view->grabFramebuffer(); }
 
 protected:
@@ -32,5 +34,6 @@ private:
     void updateVisibility();
 
     QQuickWidget *_view;
+    bool _playbackEnabled = true;
 };
 #endif // MIZUKI_QT_BANNERCAROUSELWIDGET_H

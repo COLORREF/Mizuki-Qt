@@ -12,7 +12,7 @@ WaveWidget::WaveWidget(QWidget *parent) : QWidget(parent), _renderer(new QSvgRen
     setAttribute(Qt::WA_TransparentForMouseEvents);
     _renderer->setAspectRatioMode(Qt::IgnoreAspectRatio);
     connect(_renderer, &QSvgRenderer::repaintNeeded, this, [this] {
-        if (_animationEnabled) update();
+        if (_animationEnabled && _playbackEnabled) update();
     });
     connect(&Palette::instance(), &Palette::appColorChange, this, &WaveWidget::loadSvg);
     hide(); // 等待首页统一尺寸通知，避免尚未布局就播放动画。
@@ -38,7 +38,7 @@ void WaveWidget::loadSvg()
     svg.replace("#ffffff", Palette::instance()[ColorRole::PageBg].name().toUtf8());
     const bool valid = _renderer->load(svg);
     _renderer->setFramesPerSecond(30);
-    _renderer->setAnimationEnabled(_animationEnabled);
+    _renderer->setAnimationEnabled(_animationEnabled && _playbackEnabled);
     qInfo() << "[WaveSvg]" << file.fileName() << "valid=" << valid
             << "animated=" << _renderer->animated();
     update();
@@ -48,8 +48,16 @@ void WaveWidget::setAnimationEnabled(bool enabled)
 {
     _animationEnabled = enabled;
     setVisible(enabled);
-    _renderer->setAnimationEnabled(enabled);
+    _renderer->setAnimationEnabled(enabled && _playbackEnabled);
     if (enabled) update();
+}
+
+void WaveWidget::setPlaybackEnabled(bool enabled)
+{
+    if (_playbackEnabled == enabled) return;
+    _playbackEnabled = enabled;
+    _renderer->setAnimationEnabled(_animationEnabled && enabled);
+    if (_animationEnabled && enabled) update();
 }
 
 void WaveWidget::paintEvent(QPaintEvent *)

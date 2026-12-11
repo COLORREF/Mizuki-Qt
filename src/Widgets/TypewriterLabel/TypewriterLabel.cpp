@@ -26,7 +26,7 @@ TypewriterLabel::TypewriterLabel(QWidget *parent) :
 
 void TypewriterLabel::setTexts(const QStringList &texts)
 {
-    _timer.stop();
+    stop();
     _texts = texts;
     _textIdx = 0;
     _charIdx = 0;
@@ -46,12 +46,33 @@ void TypewriterLabel::start()
 {
     if (_texts.isEmpty())
         return;
-    _timer.start(_typeMs);
+    if (_playbackEnabled)
+        _timer.start(_typeMs);
+    else
+        _resumeDelayMs = _typeMs;
 }
 
 void TypewriterLabel::stop()
 {
     _timer.stop();
+    _resumeDelayMs = -1;
+}
+
+void TypewriterLabel::setPlaybackEnabled(bool enabled)
+{
+    if (_playbackEnabled == enabled)
+        return;
+    _playbackEnabled = enabled;
+    if (!enabled)
+    {
+        _resumeDelayMs = _timer.remainingTime();
+        _timer.stop();
+    }
+    else if (_resumeDelayMs >= 0)
+    {
+        _timer.start(_resumeDelayMs);
+        _resumeDelayMs = -1;
+    }
 }
 
 void TypewriterLabel::skip()
@@ -61,7 +82,7 @@ void TypewriterLabel::skip()
     _textIdx = (_textIdx + 1) % _texts.size();
     _charIdx = 0;
     _state = State::Type;
-    _timer.start(_typeMs);
+    start();
     setText(QString());
 }
 

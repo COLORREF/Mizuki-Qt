@@ -30,6 +30,9 @@ public:
     /// typeMs=100, deleteMs=50, pauseMs=2000（同 Mizuki 博客参数）
     void setSpeed(int typeMs, int deleteMs, int pauseMs);
 
+    // 视口外暂停计时，恢复时保留当前文字、状态和下一次更新的剩余等待时间。
+    void setPlaybackEnabled(bool enabled);
+
 public slots:
     void start(); // 开始/继续动画
     void stop(); // 停止动画，保留当前显示
@@ -51,6 +54,8 @@ private:
     int _typeMs = 100;
     int _deleteMs = 50;
     int _pauseMs = 2000;
+    bool _playbackEnabled = true;
+    int _resumeDelayMs = -1;
 };
 
 #endif // MIZUKI_QT_TYPEWRITERLABEL_H

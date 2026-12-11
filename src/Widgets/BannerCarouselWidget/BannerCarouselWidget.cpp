@@ -125,12 +125,21 @@ void BannerCarouselWidget::updateSources()
         root->setProperty("imageSources", sources);
 }
 
+void BannerCarouselWidget::setPlaybackEnabled(bool enabled)
+{
+    if (_playbackEnabled == enabled)
+        return;
+    _playbackEnabled = enabled;
+    qDebug() << "[BannerPlayback]" << (enabled ? "resumed" : "paused");
+    updateVisibility();
+}
+
 void BannerCarouselWidget::updateVisibility()
 {
     if (auto *root = _view->rootObject())
     {
         const auto state = QGuiApplication::applicationState();
-        root->setProperty("playbackEnabled", isVisible() && state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended);
+        root->setProperty("playbackEnabled", _playbackEnabled && isVisible() && state != Qt::ApplicationHidden && state != Qt::ApplicationSuspended);
     }
 }
 
